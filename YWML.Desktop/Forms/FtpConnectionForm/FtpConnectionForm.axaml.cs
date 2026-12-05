@@ -1,20 +1,27 @@
+using Avalonia.Controls;
+using Avalonia.Interactivity;
 using YWML.Src.ConfigManager;
 using YWML.Src.RemoteInstall;
 using YWML.Src.RemoteInstall.DataClasses;
 
 namespace YWML.Src.Forms
 {
-    public partial class FtpConnectionForm : Form
+    public partial class FtpConnectionForm : Window
     {
-        private readonly string _titleId;
+        private readonly string _titleId = string.Empty;
 
         public SFtpConnectionInfo? ConnectionInfo { get; private set; }
         public string? RemoteRoot { get; private set; }
 
+        public FtpConnectionForm()
+        {
+            InitializeComponent();
+        }
+
         public FtpConnectionForm(string titleId, SFtpConnectionInfo? existingConnection = null)
+            : this()
         {
             _titleId = titleId;
-            InitializeComponent();
 
             RemoteRoot = CRemotePath.GetModded3dsRomfsRoot(titleId);
             infoLabel.Text = $"Upload the mod directly to a modded 3DS running an FTP server (ftpd).\r\nTarget: {RemoteRoot}";
@@ -37,59 +44,59 @@ namespace YWML.Src.Forms
         {
             return new SFtpConnectionInfo
             {
-                Host = hostTextBox.Text.Trim(),
-                Port = (int)portNumeric.Value,
+                Host = (hostTextBox.Text ?? string.Empty).Trim(),
+                Port = (int)(portNumeric.Value ?? CConfigManager.NormalizeFtpPort(0)),
             };
         }
 
-        private bool ValidateInput()
+        private async Task<bool> ValidateInputAsync()
         {
             if (string.IsNullOrWhiteSpace(hostTextBox.Text))
             {
-                MessageBox.Show("Please enter the FTP server address (your 3DS's IP).");
+                await CUiUtils.ShowMessageAsync(this, "Please enter the FTP server address (your 3DS's IP).");
                 return false;
             }
             return true;
         }
 
-        private async void testBtn_Click(object sender, EventArgs e)
+        private async void testBtn_Click(object? sender, RoutedEventArgs e)
         {
-            if (!ValidateInput())
+            if (!await ValidateInputAsync())
             {
                 return;
             }
 
-            testBtn.Enabled = false;
-            useBtn.Enabled = false;
+            testBtn.IsEnabled = false;
+            useBtn.IsEnabled = false;
             try
             {
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
                 var transport = new CFtpTransport();
                 await transport.ConnectAsync(BuildConnectionInfo(), cts.Token);
                 await transport.DisconnectAsync();
-                MessageBox.Show("Connection successful! You can now use remote install.");
+                await CUiUtils.ShowMessageAsync(this, "Connection successful! You can now use remote install.");
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Could not connect to the FTP server.\n\n{ex.Message}");
+                await CUiUtils.ShowMessageAsync(this, $"Could not connect to the FTP server.\n\n{ex.Message}");
             }
             finally
             {
-                testBtn.Enabled = true;
-                useBtn.Enabled = true;
+                testBtn.IsEnabled = true;
+                useBtn.IsEnabled = true;
             }
         }
 
-        private void useBtn_Click(object sender, EventArgs e)
+        private async void useBtn_Click(object? sender, RoutedEventArgs e)
         {
-            if (!ValidateInput())
+            if (!await ValidateInputAsync())
             {
                 return;
             }
 
             var connection = BuildConnectionInfo();
 
-            if (saveInfoCheckBox.Checked)
+            if (saveInfoCheckBox.IsChecked == true)
             {
                 CConfigManager.Cfg.FtpHost = connection.Host;
                 CConfigManager.Cfg.FtpPort = connection.Port;
@@ -98,8 +105,7 @@ namespace YWML.Src.Forms
 
             ConnectionInfo = connection;
             RemoteRoot = CRemotePath.GetModded3dsRomfsRoot(_titleId);
-            DialogResult = DialogResult.OK;
-            Close();
+            Close(true);
         }
     }
 }

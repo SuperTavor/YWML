@@ -1,0 +1,153 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="YWML.Src.Forms.LoadForm.LoadForm"
+        Title="Load mods"
+        Width="720"
+        Height="636"
+        CanResize="False"
+        CanMaximize="False"
+        WindowStartupLocation="CenterOwner">
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto"
+        Margin="38,12,38,14"
+        RowSpacing="8">
+
+    <TextBlock x:Name="titleLabel"
+               Grid.Row="0"
+               Text="LOAD"
+               Classes="header"
+               HorizontalAlignment="Center" />
+
+    <TextBlock x:Name="selectExtLabel"
+               Grid.Row="1"
+               Text="Target game"
+               Classes="body"
+               HorizontalAlignment="Center" />
+
+    <ComboBox x:Name="extensionComboBox"
+              Grid.Row="2"
+              Width="470"
+              HorizontalAlignment="Center"
+              FontWeight="SemiBold"
+              SelectionChanged="extensionComboBox_SelectedIndexChanged" />
+
+    <TextBlock x:Name="installationModeLabel"
+               Grid.Row="3"
+               Text="Installation Mode"
+               Classes="body"
+               HorizontalAlignment="Center"
+               Margin="0,4,0,0" />
+
+    <Border x:Name="modePanel"
+            Grid.Row="4"
+            Width="530"
+            HorizontalAlignment="Center"
+            BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+            BorderThickness="1"
+            CornerRadius="8"
+            Padding="12,6">
+      <StackPanel Spacing="2">
+        <RadioButton x:Name="remoteModeRadio"
+                     GroupName="InstallMode"
+                     Content="Remote install over FTPD (Recommended for real 3DS; DOESNT support emu)"
+                     FontWeight="SemiBold"
+                     IsCheckedChanged="installModeRadio_CheckedChanged" />
+        <RadioButton x:Name="localModeRadio"
+                     GroupName="InstallMode"
+                     Content="Local install (Required for emulators; Can optionally be used with real 3ds)"
+                     FontWeight="SemiBold"
+                     IsCheckedChanged="installModeRadio_CheckedChanged" />
+      </StackPanel>
+    </Border>
+
+    <Grid Grid.Row="5" ColumnDefinitions="*,16,*" Margin="0,4,0,0">
+      <Button x:Name="browseBtn"
+              Grid.Column="0"
+              Content="Browse manually..."
+              HorizontalAlignment="Stretch"
+              Height="30"
+              FontSize="12"
+              Click="browseBtn_Click" />
+      <Button x:Name="autoInstallDirBtn"
+              Grid.Column="2"
+              Content="Auto-detect install dir (Recommended for local install)"
+              HorizontalAlignment="Stretch"
+              Height="30"
+              FontSize="12"
+              Click="autoInstallDirBtn_Click" />
+    </Grid>
+
+    <TextBox x:Name="modInstallPathTextBox"
+             Grid.Row="6"
+             IsReadOnly="True"
+             TextAlignment="Center"
+             FontFamily="{StaticResource PathFont}"
+             FontSize="13"
+             PlaceholderText="Local mod install path will appear here..."
+             TextChanged="modInstallPathTextBox_TextChanged" />
+
+    <Grid Grid.Row="7" ColumnDefinitions="*,10,Auto" Margin="0,4,0,0">
+      <Border Grid.Column="0"
+              BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+              BorderThickness="1"
+              CornerRadius="8">
+        <TreeView x:Name="modsTreeView"
+                  FontWeight="SemiBold"
+                  SelectionMode="Single"
+                  SelectionChanged="modsTreeView_AfterSelect" />
+      </Border>
+
+      <StackPanel Grid.Column="2"
+                  VerticalAlignment="Center"
+                  Spacing="8">
+        <Button x:Name="moveUpSelectedModBtn"
+                Content="▲"
+                Width="36"
+                Height="30"
+                FontSize="13"
+                Padding="0"
+                Click="moveUpSelectedModBtn_Click" />
+        <Button x:Name="moveDownSelectedModBtn"
+                Content="▼"
+                Width="36"
+                Height="30"
+                FontSize="13"
+                Padding="0"
+                Click="moveDownSelectedModBtn_Click" />
+        <Button x:Name="removeSelectedModBtn"
+                Content="✕"
+                Width="36"
+                Height="30"
+                FontSize="13"
+                Padding="0"
+                Click="removeSelectedModBtn_Click" />
+      </StackPanel>
+    </Grid>
+
+    <Button x:Name="addModBtn"
+            Grid.Row="8"
+            Content="Add mod"
+            Width="120"
+            Height="32"
+            HorizontalAlignment="Center"
+            Click="addModBtn_Click">
+      <Button.Flyout>
+        <MenuFlyout>
+          <MenuItem x:Name="addByFolderItem"
+                    Header="...From Folder"
+                    Click="addByFolderItem_Click" />
+          <MenuItem x:Name="addByArchiveItem"
+                    Header="...From Archive"
+                    Click="addByArchiveItem_Click" />
+        </MenuFlyout>
+      </Button.Flyout>
+    </Button>
+
+    <Button x:Name="installBtn"
+            Grid.Row="9"
+            Content="INSTALL MODS"
+            HorizontalAlignment="Stretch"
+            Height="42"
+            FontWeight="Bold"
+            Click="installBtn_Click" />
+  </Grid>
+</Window>

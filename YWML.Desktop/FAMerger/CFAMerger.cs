@@ -7,8 +7,9 @@ namespace YWML.Src.FAMerger
     {
         private string _modPath { get; set; }
         private string _romfsPath { get; set; }
-        public ARC0[] ModFAHandles { get; set; }
-        public List<(int FAIdx, string FilePath)> ChangedOrAddedFiles { get; set; }
+        public ARC0[] ModFAHandles { get; set; } = [];
+        public List<(int FAIdx, string FilePath)> ChangedOrAddedFiles { get; set; } = [];
+        public string? ErrorMessage { get; private set; }
         public CFAMerger(string modPath, string romfsFolder)
         {
             _modPath = modPath;
@@ -17,17 +18,18 @@ namespace YWML.Src.FAMerger
         public int GetDiffs()
         {
             ChangedOrAddedFiles = [];
+            ErrorMessage = null;
 
             var modFaFiles = Directory
             .GetFiles(_modPath, "*.fa")
-            .Select(Path.GetFileName)
+            .Select(x => Path.GetFileName(x)!)
             .OrderBy(x => x)
             .ToArray();
             
             ModFAHandles = new ARC0[modFaFiles.Length];
             var romfsFaFiles = Directory
                 .GetFiles(_romfsPath, "*.fa")
-                .Select(Path.GetFileName)
+                .Select(x => Path.GetFileName(x)!)
                 .OrderBy(x => x)
                 .ToArray();
 
@@ -35,9 +37,9 @@ namespace YWML.Src.FAMerger
 
             if (!modFaFiles.All(f => romfsSet.Contains(f)))
             {
-                MessageBox.Show(
+                ErrorMessage =
                     "The .FA files in the mod folder and the original RomFS folder do not match.\n" +
-                    "Please make sure the original RomFS has all the FA files the mod uses.");
+                    "Please make sure the original RomFS has all the FA files the mod uses.";
                 return 1;
             }
 

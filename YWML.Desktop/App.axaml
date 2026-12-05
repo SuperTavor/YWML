@@ -1,0 +1,83 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="YWML.App"
+             RequestedThemeVariant="Dark">
+
+  <Application.Resources>
+    <FontFamily x:Key="BrandFont">Consolas, Menlo, DejaVu Sans Mono, monospace</FontFamily>
+    <FontFamily x:Key="BodyFont">Yu Gothic UI, Segoe UI, Noto Sans, sans-serif</FontFamily>
+    <FontFamily x:Key="PathFont">Arial Rounded MT Bold, Yu Gothic UI, Segoe UI, sans-serif</FontFamily>
+    <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
+    <CornerRadius x:Key="OverlayCornerRadius">8</CornerRadius>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+
+    <Style Selector="Window">
+      <Setter Property="FontFamily" Value="{StaticResource BodyFont}" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Icon" Value="avares://YWML.Desktop/ywmlLogo.ico" />
+    </Style>
+
+    <Style Selector="Button">
+      <Setter Property="FontFamily" Value="{StaticResource BodyFont}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+
+    <Style Selector="TextBox">
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+
+    <Style Selector="ComboBox">
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+
+    <Style Selector="NumericUpDown">
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+
+    <Style Selector="CheckBox">
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+
+    <Style Selector="CheckBox /template/ Border#NormalRectangle">
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+
+    <Style Selector="TextBlock.brand">
+      <Setter Property="FontFamily" Value="{StaticResource BrandFont}" />
+      <Setter Property="FontSize" Value="64" />
+      <Setter Property="FontWeight" Value="Normal" />
+    </Style>
+
+    <Style Selector="TextBlock.header">
+      <Setter Property="FontFamily" Value="{StaticResource BrandFont}" />
+      <Setter Property="FontSize" Value="32" />
+      <Setter Property="FontWeight" Value="Normal" />
+    </Style>
+
+    <Style Selector="TextBlock.version">
+      <Setter Property="FontFamily" Value="{StaticResource BrandFont}" />
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontStyle" Value="Italic" />
+    </Style>
+
+    <Style Selector="TextBlock.body">
+      <Setter Property="FontFamily" Value="{StaticResource BodyFont}" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style Selector="TextBlock.hint">
+      <Setter Property="FontFamily" Value="{StaticResource BrandFont}" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontStyle" Value="Italic" />
+      <Setter Property="Foreground" Value="Gray" />
+    </Style>
+  </Application.Styles>
+
+</Application>

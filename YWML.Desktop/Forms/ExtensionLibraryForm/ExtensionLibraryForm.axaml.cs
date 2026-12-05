@@ -1,11 +1,12 @@
-﻿using YWML.Src.ExtensionLibrary;
-using YWML.Src.ConfigManager;
-using YWML.Src.Utils.GeneralUtils;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using YWML.Src.ExtensionLibrary;
 using YWML.Src.ExtensionLibrary.DataClasses;
+using YWML.Src.Utils.GeneralUtils;
 
 namespace YWML.Src.Forms
 {
-    public partial class ExtensionLibraryForm : Form
+    public partial class ExtensionLibraryForm : Window
     {
         private const string InstalledCategory = "Installed";
 
@@ -16,11 +17,11 @@ namespace YWML.Src.Forms
         {
             InitializeComponent();
             _lib = new CExtensionLibrary();
-            this.FormClosing += ExtensionLibraryForm_Closing;
-            uninstallBtn.Enabled = false;
+            this.Closing += ExtensionLibraryForm_Closing;
+            uninstallBtn.IsEnabled = false;
         }
 
-        private void ExtensionLibraryForm_Load(object sender, EventArgs e)
+        private async void ExtensionLibraryForm_Load(object? sender, EventArgs e)
         {
             _lib.LoadInstalledList();
             try
@@ -29,12 +30,12 @@ namespace YWML.Src.Forms
             }
             catch (HttpRequestException)
             {
-                var result = MessageBox.Show(
+                var result = await CUiUtils.ShowConfirmAsync(
+                    this,
                     "An error occurred while fetching the latest extension library. Would you like to try using a cached extension library (It may be missing new extension or even straight up including broken links)?",
-                    "Error",
-                    MessageBoxButtons.YesNo);
+                    "Error");
 
-                if (result != DialogResult.Yes)
+                if (!result)
                 {
                     this.Close();
                     return;
@@ -42,12 +43,12 @@ namespace YWML.Src.Forms
 
                 if (!File.Exists(CGeneralUtils.ExtensionLibraryCachePath))
                 {
-                    MessageBox.Show("Sorry, there isn't a previously cached version of the extension library on this device.");
+                    await CUiUtils.ShowMessageAsync(this, "Sorry, there isn't a previously cached version of the extension library on this device.");
                     this.Close();
                     return;
                 }
 
-                MessageBox.Show("Cache available. Loading now");
+                await CUiUtils.ShowMessageAsync(this, "Cache available. Loading now");
                 try
                 {
                     _lib.LoadCachedData();
@@ -64,21 +65,25 @@ namespace YWML.Src.Forms
 
         private void BuildTree()
         {
-            extensionsTreeView.BeginUpdate();
-            extensionsTreeView.Nodes.Clear();
+            extensionsTreeView.Items.Clear();
 
-            //Installed category, expanded by default, listing every installed extension.
-            var installedNode = extensionsTreeView.Nodes.Add(InstalledCategory, InstalledCategory);
+            var installedNode = new TreeViewItem
+            {
+                Header = InstalledCategory,
+                IsExpanded = true,
+            };
             foreach (var ext in GetInstalledExtensions())
             {
-                installedNode.Nodes.Add(CreateExtensionNode(ext, showInstalledSuffix: false));
+                installedNode.Items.Add(CreateExtensionNode(ext, showInstalledSuffix: false));
             }
-            installedNode.Expand();
+            extensionsTreeView.Items.Add(installedNode);
 
-            //Regular categories.
+            var categoryNodes = new Dictionary<string, TreeViewItem>();
             foreach (var cat in _lib.ExtensionInfo.ExtensionCategories)
             {
-                extensionsTreeView.Nodes.Add(cat, cat);
+                var catNode = new TreeViewItem { Header = cat };
+                categoryNodes[cat] = catNode;
+                extensionsTreeView.Items.Add(catNode);
             }
 
             foreach (var ext in _lib.ExtensionInfo.ExtensionList)
@@ -88,12 +93,11 @@ namespace YWML.Src.Forms
                 {
                     if (ext.Name.Contains(cat))
                     {
-                        extensionsTreeView.Nodes[cat].Nodes.Add(CreateExtensionNode(ext, installed));
+                        categoryNodes[cat].Items.Add(CreateExtensionNode(ext, installed));
                     }
                 }
             }
 
-            extensionsTreeView.EndUpdate();
             UpdateButtonStates();
         }
 
@@ -124,7 +128,7 @@ namespace YWML.Src.Forms
             return result;
         }
 
-        private static TreeNode CreateExtensionNode(CExtension ext, bool showInstalledSuffix)
+        private static TreeViewItem CreateExtensionNode(CExtension ext, bool showInstalledSuffix)
         {
             var text = ext.FileSize > 0 ? $"{ext.Name} ({ext.FileSize} MiB)" : ext.Name;
             if (showInstalledSuffix)
@@ -132,12 +136,12 @@ namespace YWML.Src.Forms
                 text += " (Installed)";
             }
 
-            return new TreeNode(text) { Tag = ext };
+            return new TreeViewItem { Header = text, Tag = ext };
         }
 
-        private async void installBtn_Click(object sender, EventArgs e)
+        private async void installBtn_Click(object? sender, RoutedEventArgs e)
         {
-            if (extensionsTreeView.SelectedNode?.Tag is not CExtension toInstall)
+            if ((extensionsTreeView.SelectedItem as TreeViewItem)?.Tag is not CExtension toInstall)
             {
                 return;
             }
@@ -154,7 +158,7 @@ namespace YWML.Src.Forms
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Could not install the extension.\n\n{ex.Message}", "YWML", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                await CUiUtils.ShowMessageAsync(this, $"Could not install the extension.\n\n{ex.Message}", "YWML");
                 return;
             }
             finally
@@ -165,9 +169,9 @@ namespace YWML.Src.Forms
             BuildTree();
         }
 
-        private async void uninstallBtn_Click(object sender, EventArgs e)
+        private async void uninstallBtn_Click(object? sender, RoutedEventArgs e)
         {
-            if (extensionsTreeView.SelectedNode?.Tag is not CExtension toUninstall)
+            if ((extensionsTreeView.SelectedItem as TreeViewItem)?.Tag is not CExtension toUninstall)
             {
                 return;
             }
@@ -180,7 +184,7 @@ namespace YWML.Src.Forms
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Could not uninstall the extension.\n\n{ex.Message}", "YWML", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                await CUiUtils.ShowMessageAsync(this, $"Could not uninstall the extension.\n\n{ex.Message}", "YWML");
                 return;
             }
             finally
@@ -197,29 +201,27 @@ namespace YWML.Src.Forms
             UpdateButtonStates();
         }
 
-        private void extensionsTreeView_AfterSelect(object sender, TreeViewEventArgs e)
+        private void extensionsTreeView_AfterSelect(object? sender, SelectionChangedEventArgs e)
         {
-            UpdateButtonStates(e.Node);
+            UpdateButtonStates(extensionsTreeView.SelectedItem as TreeViewItem);
         }
 
-        private void UpdateButtonStates(TreeNode? node = null)
+        private void UpdateButtonStates(TreeViewItem? node = null)
         {
-            //A running download/uninstall always wins over selection-based state.
             if (_busy)
             {
-                exitBtn.Enabled = false;
-                installBtn.Enabled = false;
-                uninstallBtn.Enabled = false;
+                exitBtn.IsEnabled = false;
+                installBtn.IsEnabled = false;
+                uninstallBtn.IsEnabled = false;
                 return;
             }
 
-            exitBtn.Enabled = true;
-            installBtn.Enabled = false;
-            uninstallBtn.Enabled = false;
+            exitBtn.IsEnabled = true;
+            installBtn.IsEnabled = false;
+            uninstallBtn.IsEnabled = false;
 
-            node ??= extensionsTreeView.SelectedNode;
+            node ??= extensionsTreeView.SelectedItem as TreeViewItem;
 
-            //Category nodes (including "Installed") carry no extension, so no buttons.
             if (node?.Tag is not CExtension ext)
             {
                 return;
@@ -227,19 +229,20 @@ namespace YWML.Src.Forms
 
             if (_lib.InstalledList.ContainsKey(ext.Id))
             {
-                uninstallBtn.Enabled = true;
+                uninstallBtn.IsEnabled = true;
             }
             else
             {
-                installBtn.Enabled = true;
+                installBtn.IsEnabled = true;
             }
         }
 
-        public void ExtensionLibraryForm_Closing(object sender, FormClosingEventArgs e)
+        public void ExtensionLibraryForm_Closing(object? sender, WindowClosingEventArgs e)
         {
             _lib.SaveInstalledList();
         }
-        private void exitBtn_Click(object sender, EventArgs e)
+
+        private void exitBtn_Click(object? sender, RoutedEventArgs e)
         {
             this.Close();
         }

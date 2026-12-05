@@ -1,0 +1,81 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="YWML.Src.Forms.FtpConnectionForm"
+        Title="Remote install"
+        Width="460"
+        MinHeight="268"
+        SizeToContent="Height"
+        CanResize="False"
+        CanMaximize="False"
+        WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="14,16,14,16" Spacing="10">
+    <TextBlock x:Name="titleLabel"
+               Text="REMOTE INSTALL (FTPD)"
+               FontFamily="{StaticResource BrandFont}"
+               FontSize="22"
+               HorizontalAlignment="Center"
+               TextAlignment="Center" />
+    <TextBlock x:Name="infoLabel"
+               Classes="hint"
+               TextWrapping="Wrap"
+               MinHeight="34" />
+    <Grid ColumnDefinitions="96,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10">
+      <TextBlock x:Name="hostLabel"
+                 Grid.Row="0"
+                 Grid.Column="0"
+                 Text="Server IP"
+                 Classes="body"
+                 VerticalAlignment="Center" />
+      <TextBox x:Name="hostTextBox"
+               Grid.Row="0"
+               Grid.Column="1"
+               FontFamily="{StaticResource PathFont}"
+               FontSize="13" />
+
+      <TextBlock x:Name="portLabel"
+                 Grid.Row="1"
+                 Grid.Column="0"
+                 Text="Port"
+                 Classes="body"
+                 VerticalAlignment="Center" />
+      <NumericUpDown x:Name="portNumeric"
+                     Grid.Row="1"
+                     Grid.Column="1"
+                     Width="86"
+                     HorizontalAlignment="Left"
+                     Minimum="1"
+                     Maximum="65535"
+                     Value="5000"
+                     Increment="1"
+                     FormatString="0"
+                     ShowButtonSpinner="False"
+                     FontFamily="{StaticResource PathFont}"
+                     FontSize="13" />
+
+      <CheckBox x:Name="saveInfoCheckBox"
+                Grid.Row="2"
+                Grid.Column="1"
+                IsChecked="True"
+                Content="Save connection info for next time"
+                FontSize="12"
+                FontWeight="SemiBold" />
+
+      <Grid Grid.Row="3"
+            Grid.Column="1"
+            ColumnDefinitions="*,10,*">
+        <Button x:Name="testBtn"
+                Grid.Column="0"
+                Content="Test connection"
+                Height="32"
+                HorizontalAlignment="Stretch"
+                Click="testBtn_Click" />
+        <Button x:Name="useBtn"
+                Grid.Column="2"
+                Content="Use remote install"
+                Height="32"
+                HorizontalAlignment="Stretch"
+                Click="useBtn_Click" />
+      </Grid>
+    </Grid>
+  </StackPanel>
+</Window>

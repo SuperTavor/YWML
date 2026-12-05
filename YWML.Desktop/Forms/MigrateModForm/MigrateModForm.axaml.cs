@@ -1,56 +1,39 @@
-using Newtonsoft.Json;
-using System.ComponentModel;
 using System.Diagnostics;
-using System.Diagnostics.Metrics;
-using System.IO;
-using System.Runtime.InteropServices;
-using YWML.Src.ExtensionLibrary.DataClasses;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Newtonsoft.Json;
 using YWML.Src.FAMerger;
 using YWML.Src.Forms;
-using YWML.Src.Forms.LoadForm;
 using YWML.Src.Loader.DataClasses;
-using YWML.Src.Utils.GeneralUtils;
-using YWML.Src.Utils.Tinifan.ArchiveL5.Level5.Archive.ARC0;
 
 namespace YWML
 {
-    public partial class MigrateModForm : Form
+    public partial class MigrateModForm : Window
     {
         private string _modFolder = "";
         public string _romfsFolder = "";
 
         Stopwatch stopwatch = new Stopwatch();
-        System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
+        DispatcherTimer timer = new DispatcherTimer();
 
-
-        [DllImport("kernel32.dll")]
-        private static extern bool AllocConsole();
         public MigrateModForm()
         {
             InitializeComponent();
-            //AllocConsole();
         }
 
-        private void MigrateModForm_Load(object sender, EventArgs e)
+        private void MigrateModForm_Load(object? sender, EventArgs e)
         {
-            timer.Interval = 100; 
+            timer.Interval = TimeSpan.FromMilliseconds(100);
             timer.Tick += Timer_Tick;
         }
-        private string SelectFolder(string desc)
+        private async Task<string?> SelectFolder(string desc)
         {
-            var fbd = new FolderBrowserDialog()
-            {
-                Description = desc,
-            };
-            if (fbd.ShowDialog() == DialogResult.OK)
-            {
-                return fbd.SelectedPath;
-            }
-            else return null;
+            return await CUiUtils.ChooseFolderAsync(this, desc);
         }
-        private void button1_Click(object sender, EventArgs e)
+        private async void button1_Click(object? sender, RoutedEventArgs e)
         {
-            var f = SelectFolder("Select your mod folder (should contain an FA file or two");
+            var f = await SelectFolder("Select your mod folder (should contain an FA file or two");
             if (f != null)
             {
                 _modFolder = f;
@@ -58,9 +41,9 @@ namespace YWML
             }
         }
 
-        private void button3_Click(object sender, EventArgs e)
+        private async void button3_Click(object? sender, RoutedEventArgs e)
         {
-            var f = SelectFolder("Select the game's original RomFS folder (should contain an FA file or two");
+            var f = await SelectFolder("Select the game's original RomFS folder (should contain an FA file or two");
             if (f != null)
             {
                 _romfsFolder = f;
@@ -68,7 +51,7 @@ namespace YWML
             }
             
         }
-        private void Timer_Tick(object sender, EventArgs e)
+        private void Timer_Tick(object? sender, EventArgs e)
         {
             timeElapsedLabel.Text = $"Time Elapsed: {stopwatch.Elapsed:mm\\:ss\\.ff}";
         }
@@ -76,22 +59,18 @@ namespace YWML
         {
             stopwatch.Start();
             timer.Start();
-            //create YWML project json
             var proj = new CYwmlProject()
             {
                 Name = modNameTextBox.Text,
                 Author = modAuthorTextBox.Text,
                 Version = modVersionTextBox.Text,
             };
-            //merge mods
             var merger = new CFAMerger(_modFolder, _romfsFolder);
 
             statusLabel.Text = "Status: Scanning files...";
-            statusLabel.Refresh();
 
             int result = await Task.Run(() => merger.GetDiffs());
 
-            statusLabel.Refresh();
             switch (result)
             {
                 case 0:
@@ -101,6 +80,10 @@ namespace YWML
                 case 1:
                     stopwatch.Stop();
                     timer.Stop();
+                    if (merger.ErrorMessage != null)
+                    {
+                        await CUiUtils.ShowMessageAsync(this, merger.ErrorMessage);
+                    }
                     return 1;
 
             }
@@ -110,20 +93,16 @@ namespace YWML
 
         private async Task HandleYWMLProjFiles(string modpath, CFAMerger merger, CYwmlProject proj)
         {
-            //write ywml proj
             var projJson = JsonConvert.SerializeObject(proj);
             File.WriteAllText(Path.Combine(modpath, "ywml.json"), projJson);
-            //copy loose folders
             await CopyMovSnd(modpath);
-            //get all files from all mod FAs
             foreach (var f in merger.ChangedOrAddedFiles)
             {
                 var modFilePath = modpath + "/include/" + f.FilePath;
-                Directory.CreateDirectory(Path.GetDirectoryName(modFilePath));
+                Directory.CreateDirectory(Path.GetDirectoryName(modFilePath)!);
                 var modFile = merger.ModFAHandles[f.FAIdx].Directory.GetFileFromFullPath(f.FilePath);
                 File.WriteAllBytes(modFilePath, modFile);
             }
-            //clean up
             foreach (var handle in merger.ModFAHandles) handle.Close();
             stopwatch.Stop();
             timer.Stop();
@@ -151,48 +130,44 @@ namespace YWML
                 }
             });
         }
-        //migrate
-        private async void button2_Click(object sender, EventArgs e)
+        private async void button2_Click(object? sender, RoutedEventArgs e)
         {
             stopwatch.Reset();
             timeElapsedLabel.Text = "Time elapsed: None";
-            //check that fields were filled
             if (String.IsNullOrEmpty(modNameTextBox.Text)
                 || String.IsNullOrEmpty(modAuthorTextBox.Text)
                 || String.IsNullOrEmpty(modVersionTextBox.Text)
                 || String.IsNullOrEmpty(_modFolder)
                 || String.IsNullOrEmpty(_romfsFolder))
             {
-                MessageBox.Show("Please fill out all the fields.");
+                await CUiUtils.ShowMessageAsync(this, "Please fill out all the fields.");
                 return;
             }
 
-            //select output mod folder
-            MessageBox.Show("Please choose a folder where your mod will be saved.");
+            await CUiUtils.ShowMessageAsync(this, "Please choose a folder where your mod will be saved.");
             string modpath = "";
-            var fbd = new FolderBrowserDialog();
-            fbd.Description = "Choose your output mod folder";
-            if (fbd.ShowDialog() == DialogResult.OK)
+            var fbd = await CUiUtils.ChooseFolderAsync(this, "Choose your output mod folder");
+            if (fbd != null)
             {
-                modpath = fbd.SelectedPath;
+                modpath = fbd;
             }
-            button2.Enabled = false;
-            button3.Enabled = false;
-            button1.Enabled = false;
-            modNameTextBox.Enabled = false;
-            modAuthorTextBox.Enabled = false;
-            modVersionTextBox.Enabled = false;
+            button2.IsEnabled = false;
+            button3.IsEnabled = false;
+            button1.IsEnabled = false;
+            modNameTextBox.IsEnabled = false;
+            modAuthorTextBox.IsEnabled = false;
+            modVersionTextBox.IsEnabled = false;
             int result = await ExportDiffsIntoYWMLMod(modpath);
             if (result == 0)
             {
                 statusLabel.Text = "Status: Waiting on user";
-                MessageBox.Show("Done!");
-                button2.Enabled = true;
-                button3.Enabled = true;
-                button1.Enabled = true;
-                modNameTextBox.Enabled = true;
-                modAuthorTextBox.Enabled = true;
-                modVersionTextBox.Enabled = true;
+                await CUiUtils.ShowMessageAsync(this, "Done!");
+                button2.IsEnabled = true;
+                button3.IsEnabled = true;
+                button1.IsEnabled = true;
+                modNameTextBox.IsEnabled = true;
+                modAuthorTextBox.IsEnabled = true;
+                modVersionTextBox.IsEnabled = true;
             }
             else 
             {

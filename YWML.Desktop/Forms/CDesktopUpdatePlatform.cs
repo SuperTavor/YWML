@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net.NetworkInformation;
+using Avalonia.Controls;
 using YWML.Src.Updates;
 using YWML.Src.Updates.DataClasses;
 
@@ -7,10 +8,10 @@ namespace YWML.Src.Forms
 {
     public sealed class CDesktopUpdatePlatform : IUpdatePlatform
     {
-        private readonly Form _owner;
+        private readonly Window _owner;
         private ArchiveLoadingForm? _progressForm;
 
-        public CDesktopUpdatePlatform(Form owner)
+        public CDesktopUpdatePlatform(Window owner)
         {
             _owner = owner;
         }
@@ -21,7 +22,7 @@ namespace YWML.Src.Forms
 
         public Task<SUpdateChoice> AskAsync(SUpdateInfo update)
         {
-            return Task.FromResult(UpdatePromptForm.Prompt(_owner, update));
+            return UpdatePromptForm.PromptAsync(_owner, update);
         }
 
         public string GetDownloadPath(string assetName)
@@ -39,18 +40,16 @@ namespace YWML.Src.Forms
         public void EndDownload()
         {
             _progressForm?.Close();
-            _progressForm?.Dispose();
             _progressForm = null;
         }
 
         public void ReportError(string message)
         {
-            MessageBox.Show(message, "YWML");
+            _ = CUiUtils.ShowMessageAsync(_owner, message, "YWML");
         }
 
         public Task InstallAsync(SUpdateInfo update, string downloadedFile)
         {
-            //The Inno Setup installer closes the running app itself (Restart Manager), so we don't exit here.
             var process = Process.Start(new ProcessStartInfo(downloadedFile) { UseShellExecute = true });
             if (process == null || process.HasExited)
             {

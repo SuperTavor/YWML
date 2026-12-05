@@ -4,7 +4,7 @@
 #define MyAppVersion "1.2.0"
 #define MyAppPublisher "Zura"
 #define MyAppExeName "YWML.Desktop.exe"
-#define MyAppPublishDir "YWML.Desktop\bin\Release\net10.0-windows7.0\win-x64\publish"
+#define MyAppPublishDir "YWML.Desktop\bin\Release\net10.0\win-x64\publish"
 #define MyAppURL "https://github.com/SuperTavor/YWML"
 
 [Setup]

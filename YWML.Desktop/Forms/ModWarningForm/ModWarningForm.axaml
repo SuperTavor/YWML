@@ -1,0 +1,40 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="YWML.Src.Forms.ModWarningForm"
+        Title="YWML"
+        Width="460"
+        MinHeight="280"
+        SizeToContent="Height"
+        CanResize="False"
+        CanMaximize="False"
+        WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="16,14,16,16" Spacing="8">
+    <TextBlock x:Name="titleLabel"
+               FontFamily="{StaticResource BrandFont}"
+               FontSize="20"
+               HorizontalAlignment="Center"
+               TextAlignment="Center"
+               Margin="0,0,0,6" />
+    <TextBlock x:Name="messageLabel"
+               Classes="body"
+               TextWrapping="Wrap"
+               MinHeight="72"
+               Margin="0,0,0,6" />
+    <Button x:Name="continueValidBtn"
+            Content="Continue without invalid patches"
+            HorizontalAlignment="Stretch"
+            Height="34"
+            Click="continueValidBtn_Click" />
+    <Button x:Name="continueAllBtn"
+            Content="Continue with all files"
+            HorizontalAlignment="Stretch"
+            Height="34"
+            Click="continueAllBtn_Click" />
+    <Button x:Name="cancelBtn"
+            Content="Cancel"
+            HorizontalAlignment="Stretch"
+            Height="34"
+            IsCancel="True"
+            Click="cancelBtn_Click" />
+  </StackPanel>
+</Window>

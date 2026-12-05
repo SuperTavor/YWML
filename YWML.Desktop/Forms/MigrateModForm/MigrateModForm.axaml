@@ -1,0 +1,160 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="YWML.MigrateModForm"
+        Title="Migrate mod"
+        Width="497"
+        MinHeight="640"
+        SizeToContent="Height"
+        CanResize="False"
+        CanMaximize="False"
+        WindowStartupLocation="CenterOwner"
+        Opened="MigrateModForm_Load">
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+        Margin="12,12,12,12">
+
+    <TextBlock x:Name="ywmlLabel"
+               Grid.Row="0"
+               Text="MIGRATE AN EXISTING FA MOD"
+               FontFamily="{StaticResource BrandFont}"
+               FontSize="22"
+               HorizontalAlignment="Center"
+               Margin="0,16,0,0" />
+
+    <TextBlock x:Name="label4"
+               Grid.Row="1"
+               Text="Add Mod Details"
+               FontSize="16"
+               FontWeight="Bold"
+               Margin="0,27,0,0" />
+
+    <TextBlock x:Name="label9"
+               Grid.Row="2"
+               Text="Can be anything - just how it'll appear in the YWML loader"
+               Classes="hint"
+               Margin="0,3,0,0" />
+
+    <Grid Grid.Row="3" ColumnDefinitions="96,227" Margin="0,8,0,0">
+      <TextBlock x:Name="label5"
+                 Grid.Column="0"
+                 Text="Mod name"
+                 Classes="body"
+                 VerticalAlignment="Center" />
+      <TextBox x:Name="modNameTextBox"
+               Grid.Column="1"
+               Width="227"
+               HorizontalAlignment="Left"
+               VerticalAlignment="Center"
+               FontFamily="{StaticResource PathFont}" />
+    </Grid>
+
+    <Grid Grid.Row="4" ColumnDefinitions="96,227" Margin="0,8,0,0">
+      <TextBlock x:Name="label6"
+                 Grid.Column="0"
+                 Text="Mod author"
+                 Classes="body"
+                 VerticalAlignment="Center" />
+      <TextBox x:Name="modAuthorTextBox"
+               Grid.Column="1"
+               Width="227"
+               HorizontalAlignment="Left"
+               VerticalAlignment="Center"
+               FontFamily="{StaticResource PathFont}" />
+    </Grid>
+
+    <Grid Grid.Row="5" ColumnDefinitions="96,227" Margin="0,8,0,0">
+      <TextBlock x:Name="label7"
+                 Grid.Column="0"
+                 Text="Mod version"
+                 Classes="body"
+                 VerticalAlignment="Center" />
+      <TextBox x:Name="modVersionTextBox"
+               Grid.Column="1"
+               Width="227"
+               HorizontalAlignment="Left"
+               VerticalAlignment="Center"
+               FontFamily="{StaticResource PathFont}" />
+    </Grid>
+
+    <TextBlock x:Name="label1"
+               Grid.Row="6"
+               Text="Choose a folder with ONLY the mod you want to convert."
+               FontSize="16"
+               FontWeight="Bold"
+               Margin="0,24,0,0" />
+
+    <TextBlock x:Name="label10"
+               Grid.Row="7"
+               Classes="hint"
+               TextWrapping="Wrap"
+               Margin="0,3,0,0"
+               Text="The folder should be structured like this:&#x0a;-mov (If used, if not in the mod you want to migrate, ignore)&#x0a;-snd (If used, if not in the mod you want to migrate, ignore)&#x0a;-.FA files&#x0a;" />
+
+    <Grid Grid.Row="8" ColumnDefinitions="121,*" Margin="0,0,0,0">
+      <Button x:Name="button1"
+              Grid.Column="0"
+              Content="Choose"
+              Width="121"
+              Height="33"
+              HorizontalAlignment="Left"
+              Click="button1_Click" />
+      <TextBlock x:Name="modSelectedLbl"
+                 Grid.Column="1"
+                 Text="____ selected."
+                 Classes="hint"
+                 VerticalAlignment="Center"
+                 Margin="12,0,0,0" />
+    </Grid>
+
+    <TextBlock x:Name="label2"
+               Grid.Row="9"
+               Text="Choose the game's UNMODIFIED RomFS folder"
+               FontSize="16"
+               FontWeight="Bold"
+               Margin="0,22,0,0" />
+
+    <TextBlock x:Name="label11"
+               Grid.Row="10"
+               Classes="hint"
+               TextWrapping="Wrap"
+               Margin="0,3,0,0"
+               Text="You can dump the game's RomFS through Citra or a modded 3DS.&#x0a;Make sure you are using the SAME REGION as the mod&#x0a;(If the mod is meant for EUR, use EUR, etc)" />
+
+    <Grid Grid.Row="11" ColumnDefinitions="121,*" Margin="0,15,0,0">
+      <Button x:Name="button3"
+              Grid.Column="0"
+              Content="Choose"
+              Width="121"
+              Height="33"
+              HorizontalAlignment="Left"
+              Click="button3_Click" />
+      <TextBlock x:Name="ogRomfsLabel"
+                 Grid.Column="1"
+                 Text="____ selected."
+                 Classes="hint"
+                 VerticalAlignment="Center"
+                 Margin="12,0,0,0" />
+    </Grid>
+
+    <Button x:Name="button2"
+            Grid.Row="12"
+            Content="Migrate"
+            HorizontalAlignment="Stretch"
+            Height="32"
+            Margin="0,27,0,0"
+            Click="button2_Click" />
+
+    <TextBlock x:Name="statusLabel"
+               Grid.Row="13"
+               Text="Status: Waiting on user"
+               FontSize="12"
+               FontWeight="Bold"
+               Margin="0,13,0,0" />
+
+    <TextBlock x:Name="timeElapsedLabel"
+               Grid.Row="14"
+               Text="Time elapsed: None"
+               FontSize="12"
+               FontWeight="Bold"
+               Margin="0,5,0,0" />
+  </Grid>
+</Window>

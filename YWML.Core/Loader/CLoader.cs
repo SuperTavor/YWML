@@ -16,13 +16,13 @@ namespace YWML.Src.Loader
             //Keep track of the base directory and the big file path so we can copy shit properly.
             var rawFiles = new Dictionary<string, string>();
             //ExeFS files that live one level above the romfs output.
-            var exeFsFiles = new Dictionary<string, string>();
+            var exeFsFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var mod in modsLeastToMostImportant)
             {
                 var modPath = mod.Path;
-                var includePath = Path.Combine(modPath, "include");
-                var codePath = Path.Combine(modPath, CExeFsFolder.Name);
+                var includePath = FindSubdirectory(modPath, "include");
+                var codePath = FindSubdirectory(modPath, CExeFsFolder.Name);
 
                 // add all files except those in "include" and "include_code"
                 foreach (var f in Directory.EnumerateFiles(modPath, "*", SearchOption.AllDirectories)
@@ -71,6 +71,22 @@ namespace YWML.Src.Loader
         {
             var relative = Path.GetRelativePath(directory, file);
             return !relative.StartsWith("..") && !Path.IsPathRooted(relative);
+        }
+
+        private static string FindSubdirectory(string root, string name)
+        {
+            if (Directory.Exists(root))
+            {
+                foreach (var directory in Directory.GetDirectories(root))
+                {
+                    if (Path.GetFileName(directory).Equals(name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return directory;
+                    }
+                }
+            }
+
+            return Path.Combine(root, name);
         }
 
     }

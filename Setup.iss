@@ -1,11 +1,16 @@
 ; Inno Setup script for YWML
 
 #define MyAppName "YWML"
-#define MyAppVersion "1.2.0"
+#ifndef MyAppVersion
+  #define MyAppVersion "1.3.0"
+#endif
 #define MyAppPublisher "Zura"
 #define MyAppExeName "YWML.Desktop.exe"
 #define MyAppPublishDir "YWML.Desktop\bin\Release\net10.0\win-x64\publish"
 #define MyAppURL "https://github.com/SuperTavor/YWML"
+#ifndef MyOutputDir
+  #define MyOutputDir "C:\Users\yehon\Downloads\InnoOutput"
+#endif
 
 [Setup]
 ; NOTE: The value of AppId uniquely identifies this application. Do not use the same AppId value in installers for other applications.
@@ -23,7 +28,7 @@ DisableDirPage=yes
 DisableProgramGroupPage=yes
 ; Uncomment the following line to run in non administrative install mode (install for current user only.)
 ;PrivilegesRequired=lowest
-OutputDir=C:\Users\yehon\Downloads\InnoOutput
+OutputDir={#MyOutputDir}
 OutputBaseFilename=ywml_win_setup
 Compression=lzma
 SolidCompression=yes
@@ -41,7 +46,7 @@ Type: files; Name: "{app}\YWML.exe"
 Type: files; Name: "{app}\config.toml"
 
 [Files]
-Source: "{#MyAppPublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#MyAppPublishDir}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

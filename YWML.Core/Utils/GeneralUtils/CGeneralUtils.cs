@@ -6,6 +6,8 @@
 
         public const string REPO_URL = "https://github.com/SuperTavor/YWML";
         public const string WINDOWS_ASSET = "ywml_win_setup.exe";
+        public const string MACOS_ASSET = "ywml_mac_arm64.dmg";
+        public const string LINUX_ASSET = "ywml_linux_x64.AppImage";
         public const string ANDROID_ASSET = "com.ywml.android-Signed.apk";
 
         public static string LatestReleaseApiUrl => REPO_URL.Replace("github.com", "api.github.com/repos") + "/releases/latest";

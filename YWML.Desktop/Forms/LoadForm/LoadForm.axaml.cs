@@ -27,7 +27,7 @@ namespace YWML.Src.Forms.LoadForm
         private SFtpConnectionInfo? _ftpConnectionInfo;
         private readonly FontFamily _installPathNormalFontFamily;
         private readonly double _installPathNormalFontSize;
-        private readonly FontFamily _installPathItalicFontFamily = new("Consolas, Menlo, DejaVu Sans Mono, monospace");
+        private readonly FontFamily _installPathItalicFontFamily = new("Consolas, SF Mono, Menlo, Liberation Mono, DejaVu Sans Mono, monospace");
         private bool _suppressInstallPathUpdate;
         private string? _lastSelectedGameName;
         private const string WRONG_STRUCT_MSG = "YWML project configuration exists (ywml.json), but is not structured correctly: ";
@@ -295,7 +295,7 @@ namespace YWML.Src.Forms.LoadForm
                     return;
                 }
 
-                if (!localDir.Contains(selectedExtension.TitleId))
+                if (!localDir.Contains(selectedExtension.TitleId, StringComparison.OrdinalIgnoreCase))
                 {
                     var confirmed = await CUiUtils.ShowConfirmAsync(
                         this,

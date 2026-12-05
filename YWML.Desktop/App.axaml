@@ -4,19 +4,24 @@
              RequestedThemeVariant="Dark">
 
   <Application.Resources>
-    <FontFamily x:Key="BrandFont">Consolas, Menlo, DejaVu Sans Mono, monospace</FontFamily>
-    <FontFamily x:Key="BodyFont">Yu Gothic UI, Segoe UI, Noto Sans, sans-serif</FontFamily>
-    <FontFamily x:Key="PathFont">Arial Rounded MT Bold, Yu Gothic UI, Segoe UI, sans-serif</FontFamily>
+    <FontFamily x:Key="BrandFont">Consolas, SF Mono, Menlo, Liberation Mono, DejaVu Sans Mono, monospace</FontFamily>
+    <FontFamily x:Key="BodyFont">Yu Gothic UI, Segoe UI, SF Pro Text, Helvetica Neue, Ubuntu, Cantarell, Liberation Sans, Noto Sans, sans-serif</FontFamily>
+    <FontFamily x:Key="PathFont">Arial Rounded MT Bold, Yu Gothic UI, Segoe UI, SF Pro Text, Helvetica Neue, Liberation Sans, Noto Sans, sans-serif</FontFamily>
     <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
     <CornerRadius x:Key="OverlayCornerRadius">8</CornerRadius>
   </Application.Resources>
 
   <Application.Styles>
-    <FluentTheme />
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" RegionColor="#202020" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
 
     <Style Selector="Window">
       <Setter Property="FontFamily" Value="{StaticResource BodyFont}" />
       <Setter Property="FontSize" Value="13" />
+      <Setter Property="Background" Value="#202020" />
       <Setter Property="Icon" Value="avares://YWML.Desktop/ywmlLogo.ico" />
     </Style>
 

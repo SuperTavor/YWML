@@ -16,7 +16,7 @@ namespace YWML.Src.Loader
 
         public static void ValidateFiles(string modPath)
         {
-            var codeDir = Path.Combine(modPath, Name);
+            var codeDir = FindCodeDirectory(modPath);
             if (!Directory.Exists(codeDir))
             {
                 return;
@@ -42,7 +42,7 @@ namespace YWML.Src.Loader
         {
             var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-            var codeDir = Path.Combine(modPath, Name);
+            var codeDir = FindCodeDirectory(modPath);
             if (!Directory.Exists(codeDir))
             {
                 return files;
@@ -58,16 +58,31 @@ namespace YWML.Src.Loader
                 return files;
             }
 
-            foreach (var fileName in SupportedFileNames)
+            foreach (var file in Directory.GetFiles(codeDir))
             {
-                var file = Path.Combine(codeDir, fileName);
-                if (File.Exists(file))
+                if (IsSupported(Path.GetFileName(file)))
                 {
-                    files[fileName] = file;
+                    files[Path.GetFileName(file)] = file;
                 }
             }
 
             return files;
+        }
+
+        private static string FindCodeDirectory(string modPath)
+        {
+            if (Directory.Exists(modPath))
+            {
+                foreach (var directory in Directory.GetDirectories(modPath))
+                {
+                    if (Path.GetFileName(directory).Equals(Name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return directory;
+                    }
+                }
+            }
+
+            return Path.Combine(modPath, Name);
         }
     }
 }

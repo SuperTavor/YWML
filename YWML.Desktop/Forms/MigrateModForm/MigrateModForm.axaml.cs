@@ -98,7 +98,7 @@ namespace YWML
             await CopyMovSnd(modpath);
             foreach (var f in merger.ChangedOrAddedFiles)
             {
-                var modFilePath = modpath + "/include/" + f.FilePath;
+                var modFilePath = Path.Combine(modpath, "include", f.FilePath.TrimStart('/', '\\'));
                 Directory.CreateDirectory(Path.GetDirectoryName(modFilePath)!);
                 var modFile = merger.ModFAHandles[f.FAIdx].Directory.GetFileFromFullPath(f.FilePath);
                 File.WriteAllBytes(modFilePath, modFile);
@@ -111,7 +111,7 @@ namespace YWML
         {
             foreach (var file in Directory.EnumerateFiles(src, "*.*", SearchOption.AllDirectories))
             {
-                var fileDst = Path.Combine(dst, file.Substring(src.Length + 1));
+                var fileDst = Path.Combine(dst, Path.GetRelativePath(src, file));
                 Directory.CreateDirectory(Path.GetDirectoryName(fileDst)!);
                 File.Copy(file, fileDst, true);
             }
@@ -122,10 +122,10 @@ namespace YWML
             {
                 foreach (var folder in Directory.GetDirectories(_modFolder))
                 {
-                    string? dirName = new DirectoryInfo(folder).Name;
-                    if (dirName == "mov" || dirName == "snd")
+                    string dirName = new DirectoryInfo(folder).Name;
+                    if (dirName.Equals("mov", StringComparison.OrdinalIgnoreCase) || dirName.Equals("snd", StringComparison.OrdinalIgnoreCase))
                     {
-                        CopyDir(folder, dst + "/" + dirName);
+                        CopyDir(folder, Path.Combine(dst, dirName.ToLowerInvariant()));
                     }
                 }
             });

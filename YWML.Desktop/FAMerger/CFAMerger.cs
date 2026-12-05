@@ -21,19 +21,26 @@ namespace YWML.Src.FAMerger
             ErrorMessage = null;
 
             var modFaFiles = Directory
-            .GetFiles(_modPath, "*.fa")
-            .Select(x => Path.GetFileName(x)!)
-            .OrderBy(x => x)
+            .EnumerateFiles(_modPath)
+            .Where(f => f.EndsWith(".fa", StringComparison.OrdinalIgnoreCase))
+            .Select(f => Path.GetFileName(f)!)
+            .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
             .ToArray();
-            
+
             ModFAHandles = new ARC0[modFaFiles.Length];
             var romfsFaFiles = Directory
-                .GetFiles(_romfsPath, "*.fa")
-                .Select(x => Path.GetFileName(x)!)
-                .OrderBy(x => x)
+                .EnumerateFiles(_romfsPath)
+                .Where(f => f.EndsWith(".fa", StringComparison.OrdinalIgnoreCase))
+                .Select(f => Path.GetFileName(f)!)
+                .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
 
-            var romfsSet = new HashSet<string>(romfsFaFiles);
+            var romfsSet = new HashSet<string>(romfsFaFiles, StringComparer.OrdinalIgnoreCase);
+            var romfsPaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var romfsFile in romfsFaFiles)
+            {
+                romfsPaths[romfsFile] = Path.Combine(_romfsPath, romfsFile);
+            }
 
             if (!modFaFiles.All(f => romfsSet.Contains(f)))
             {
@@ -47,7 +54,7 @@ namespace YWML.Src.FAMerger
             {
                 var file = modFaFiles[i];
                 var modFaFs = new FileStream(Path.Combine(_modPath, file), FileMode.Open, FileAccess.Read);
-                var romfsFaFs = new FileStream(Path.Combine(_romfsPath, file), FileMode.Open, FileAccess.Read);
+                var romfsFaFs = new FileStream(romfsPaths[file], FileMode.Open, FileAccess.Read);
                 var modFaHandle = new ARC0(modFaFs);
                 var ogFaHandle = new ARC0(romfsFaFs);
 

@@ -26,7 +26,7 @@ namespace YWML.Src.Forms
             _lib.LoadInstalledList();
             try
             {
-                _lib.FetchData();
+                await Task.Run(() => _lib.FetchData());
             }
             catch (HttpRequestException)
             {

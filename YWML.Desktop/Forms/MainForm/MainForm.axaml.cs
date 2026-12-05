@@ -99,18 +99,19 @@ namespace YWML
                     psi = new ProcessStartInfo
                     {
                         FileName = "open",
-                        Arguments = $"-R \"{filePath}\"",
-                        UseShellExecute = true
+                        UseShellExecute = false
                     };
+                    psi.ArgumentList.Add("-R");
+                    psi.ArgumentList.Add(filePath);
                 }
                 else
                 {
                     psi = new ProcessStartInfo
                     {
                         FileName = "xdg-open",
-                        Arguments = $"\"{Path.GetDirectoryName(filePath)}\"",
-                        UseShellExecute = true
+                        UseShellExecute = false
                     };
+                    psi.ArgumentList.Add(Path.GetDirectoryName(filePath)!);
                 }
 
                 Process.Start(psi);

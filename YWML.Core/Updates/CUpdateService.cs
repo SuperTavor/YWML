@@ -69,8 +69,18 @@ namespace YWML.Src.Updates
 
         public static SReleaseAsset? SelectAsset(IReadOnlyList<SReleaseAsset> assets, SUpdatePlatform platform)
         {
-            var expected = platform == SUpdatePlatform.Windows ? CGeneralUtils.WINDOWS_ASSET : CGeneralUtils.ANDROID_ASSET;
-            return assets.FirstOrDefault(asset => asset.Name.Equals(expected, StringComparison.OrdinalIgnoreCase));
+            var expected = platform switch
+            {
+                SUpdatePlatform.Windows => CGeneralUtils.WINDOWS_ASSET,
+                SUpdatePlatform.MacOS => CGeneralUtils.MACOS_ASSET,
+                SUpdatePlatform.Linux => CGeneralUtils.LINUX_ASSET,
+                SUpdatePlatform.Android => CGeneralUtils.ANDROID_ASSET,
+                _ => null,
+            };
+
+            return expected == null
+                ? null
+                : assets.FirstOrDefault(asset => asset.Name.Equals(expected, StringComparison.OrdinalIgnoreCase));
         }
 
         public static bool VerifyChecksum(string filePath, string? digest)

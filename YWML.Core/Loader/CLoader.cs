@@ -9,62 +9,106 @@ namespace YWML.Src.Loader
         public static SModLoadResult ModifyFA(IReadOnlyList<(string Path, SExeFsMode ExeFsMode)> modsLeastToMostImportant, string faToLoad)
         {
             var fs = new FileStream(faToLoad, FileMode.Open, FileAccess.ReadWrite);
-            var arcEx = new CARC0Ex(fs);
 
-            // store files for patching in the fa 
-            var filesToPatch = new Dictionary<string, byte[]>();
-            //Keep track of the base directory and the big file path so we can copy shit properly.
-            var rawFiles = new Dictionary<string, string>();
-            //ExeFS files that live one level above the romfs output.
-            var exeFsFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var mod in modsLeastToMostImportant)
+            try
             {
-                var modPath = mod.Path;
-                var includePath = FindSubdirectory(modPath, "include");
-                var codePath = FindSubdirectory(modPath, CExeFsFolder.Name);
+                var arcEx = new CARC0Ex(fs);
 
-                // add all files except those in "include" and "include_code"
-                foreach (var f in Directory.EnumerateFiles(modPath, "*", SearchOption.AllDirectories)
-                                .Where(file => !IsInsideDirectory(file, includePath) && !IsInsideDirectory(file, codePath)))
-                {
-                    rawFiles[f] = modPath;
-                }
+                var filesToPatch = new Dictionary<string, List<string>>();
+                var rawFiles = new Dictionary<string, string>();
+                var exeFsFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-                // handle files inside the "include" folder
-                if (Directory.Exists(includePath))
+                foreach (var mod in modsLeastToMostImportant)
                 {
-                    foreach (var file in Directory.EnumerateFiles(includePath, "*", SearchOption.AllDirectories))
+                    var modPath = mod.Path;
+                    var includePath = FindSubdirectory(modPath, "include");
+                    var codePath = FindSubdirectory(modPath, CExeFsFolder.Name);
+
+                    foreach (var f in Directory.EnumerateFiles(modPath, "*", SearchOption.AllDirectories)
+                                    .Where(file => !IsInsideDirectory(file, includePath) && !IsInsideDirectory(file, codePath)))
                     {
-                        // change the path to skip everything before "include"
-                        var relativePath = Path.GetRelativePath(includePath, file).Replace("\\", "/");
-                        filesToPatch[relativePath] = File.ReadAllBytes(file);
+                        rawFiles[f] = modPath;
+                    }
+
+                    if (Directory.Exists(includePath))
+                    {
+                        foreach (var file in Directory.EnumerateFiles(includePath, "*", SearchOption.AllDirectories))
+                        {
+                            var relativePath = Path.GetRelativePath(includePath, file).Replace("\\", "/");
+
+                            if (!filesToPatch.TryGetValue(relativePath, out var paths))
+                            {
+                                paths = new List<string>();
+                                filesToPatch[relativePath] = paths;
+                            }
+
+                            paths.Add(file);
+                        }
+                    }
+                    else
+                    {
+                        throw new DirectoryNotFoundException("Make sure you have an include folder.");
+                    }
+
+                    foreach (var file in CExeFsFolder.CollectFiles(modPath, mod.ExeFsMode))
+                    {
+                        exeFsFiles[file.Key] = file.Value;
                     }
                 }
-                else
+
+                var singleModFiles = new List<KeyValuePair<string, List<string>>>();
+                var overlapping = new List<(string RelativePath, List<string> Paths)>();
+
+                foreach (var entry in filesToPatch)
                 {
-                    throw new DirectoryNotFoundException("Make sure you have an include folder.");
+                    if (entry.Value.Count == 1)
+                    {
+                        singleModFiles.Add(entry);
+                    }
+                    else
+                    {
+                        overlapping.Add((entry.Key, entry.Value));
+                    }
                 }
 
-                // handle files inside the "include_code" folder
-                foreach (var file in CExeFsFolder.CollectFiles(modPath, mod.ExeFsMode))
+                foreach (var entry in singleModFiles)
                 {
-                    exeFsFiles[file.Key] = file.Value;
+                    arcEx.AddOrReplace(entry.Key, File.ReadAllBytes(entry.Value[0]));
                 }
-            }
 
-            foreach (var file in filesToPatch)
-            {
-                arcEx.AddOrReplace(file.Key, file.Value);
+                if (overlapping.Count == 1)
+                {
+                    arcEx.AddOrReplace(overlapping[0].RelativePath, CXpckMerger.MergeFiles(overlapping[0].Paths));
+                }
+                else if (overlapping.Count > 1)
+                {
+                    var mergedPayloads = new byte[overlapping.Count][];
+
+                    Parallel.For(0, overlapping.Count, i =>
+                    {
+                        mergedPayloads[i] = CXpckMerger.MergeFiles(overlapping[i].Paths);
+                    });
+
+                    for (int i = 0; i < overlapping.Count; i++)
+                    {
+                        arcEx.AddOrReplace(overlapping[i].RelativePath, mergedPayloads[i]);
+                    }
+                }
+
+                return new SModLoadResult
+                {
+                    Archive = arcEx,
+                    RawFiles = rawFiles
+                        .Where(x => !Path.GetFileName(x.Key).Equals(PROJECT_CONFIG_FILE, StringComparison.OrdinalIgnoreCase))
+                        .ToDictionary(x => x.Key, x => x.Value),
+                    ExeFsFiles = exeFsFiles,
+                };
             }
-            return new SModLoadResult
+            catch
             {
-                Archive = arcEx,
-                RawFiles = rawFiles
-                    .Where(x => !Path.GetFileName(x.Key).Equals(PROJECT_CONFIG_FILE, StringComparison.OrdinalIgnoreCase))
-                    .ToDictionary(x => x.Key, x => x.Value),
-                ExeFsFiles = exeFsFiles,
-            };
+                fs.Dispose();
+                throw;
+            }
         }
 
         private static bool IsInsideDirectory(string file, string directory)

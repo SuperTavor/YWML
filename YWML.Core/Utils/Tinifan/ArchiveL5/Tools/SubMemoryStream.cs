@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Buffers;
 using System.Drawing;
 using System.IO;
 
@@ -13,6 +14,8 @@ namespace YWML.Src.Utils.Tinifan.ArchiveL5.Tools
         public byte[] ByteContent;
 
         public Stream BaseStream;
+
+        public string? FilePath;
 
         public Color Color = Color.Black;
 
@@ -30,11 +33,25 @@ namespace YWML.Src.Utils.Tinifan.ArchiveL5.Tools
             BaseStream = baseStream;
         }
 
+        public SubMemoryStream(string filePath, long size)
+        {
+            Offset = 0;
+            Size = size;
+            FilePath = filePath;
+        }
+
         public void Read()
         {
+            if (FilePath != null)
+            {
+                ByteContent = File.ReadAllBytes(FilePath);
+                Size = ByteContent.Length;
+                return;
+            }
+
             ByteContent = new byte[Size];
             BaseStream.Seek(Offset, SeekOrigin.Begin);
-            BaseStream.Read(ByteContent, 0, ByteContent.Length);
+            BaseStream.ReadExactly(ByteContent, 0, ByteContent.Length);
         }
 
         public void Seek()
@@ -44,29 +61,41 @@ namespace YWML.Src.Utils.Tinifan.ArchiveL5.Tools
 
         public int Read(byte[] buffer, int offset, int count)
         {
-            // Adjust count to read within the available range
             long remainingBytes = Offset + Size - BaseStream.Position;
             if (remainingBytes <= 0)
                 return 0;
 
             int bytesToRead = (int)Math.Min(count, remainingBytes);
-
-            // Read bytes from the base stream
-            int bytesRead = BaseStream.Read(buffer, offset, bytesToRead);
-
-            return bytesRead;
+            return BaseStream.Read(buffer, offset, bytesToRead);
         }
 
         public void CopyTo(Stream destination)
+        {
+            CopyTo(destination, null);
+        }
+
+        public void CopyTo(Stream destination, byte[]? sharedBuffer)
         {
             if (destination == null)
             {
                 throw new ArgumentNullException(nameof(destination));
             }
 
-            if (BaseStream == null && ByteContent != null)
+            if (ByteContent != null && (ByteContent.Length > 0 || (BaseStream == null && FilePath == null)))
             {
                 destination.Write(ByteContent, 0, ByteContent.Length);
+                return;
+            }
+
+            if (FilePath != null)
+            {
+                if (Size == 0)
+                {
+                    return;
+                }
+
+                using var fs = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, FileOptions.SequentialScan);
+                CopyRange(fs, destination, Size, sharedBuffer);
                 return;
             }
 
@@ -81,25 +110,51 @@ namespace YWML.Src.Utils.Tinifan.ArchiveL5.Tools
                 throw new InvalidOperationException("SubMemoryStream is not readable.");
             }
 
-            if (ByteContent == null || ByteContent.Length == 0)
+            if (Size <= 0)
             {
-                long offset = Offset;
-                long length = Size;
+                return;
+            }
 
-                byte[] buffer = new byte[4096];
+            BaseStream.Seek(Offset, SeekOrigin.Begin);
+            CopyRange(BaseStream, destination, Size, sharedBuffer);
+        }
 
-                BaseStream.Seek(offset, SeekOrigin.Begin);
+        internal static void CopyRange(Stream source, Stream destination, long length, byte[]? sharedBuffer)
+        {
+            if (length <= 0)
+            {
+                return;
+            }
 
-                int bytesRead;
-                while (length > 0 && (bytesRead = BaseStream.Read(buffer, 0, (int)Math.Min(length, buffer.Length))) > 0)
-                {
-                    destination.Write(buffer, 0, bytesRead);
-                    length -= bytesRead;
-                }
+            byte[]? rented = null;
+            byte[] buffer;
+            if (sharedBuffer != null)
+            {
+                buffer = sharedBuffer;
             }
             else
             {
-                destination.Write(ByteContent, 0, ByteContent.Length);
+                int bufferSize = (int)Math.Min(length, 65536);
+                rented = ArrayPool<byte>.Shared.Rent(bufferSize);
+                buffer = rented;
+            }
+
+            try
+            {
+                long remaining = length;
+                int bytesRead;
+                while (remaining > 0 && (bytesRead = source.Read(buffer, 0, (int)Math.Min(remaining, buffer.Length))) > 0)
+                {
+                    destination.Write(buffer, 0, bytesRead);
+                    remaining -= bytesRead;
+                }
+            }
+            finally
+            {
+                if (rented != null)
+                {
+                    ArrayPool<byte>.Shared.Return(rented);
+                }
             }
         }
     }

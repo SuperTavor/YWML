@@ -1,0 +1,231 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - dev
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version override (defaults to APP_VERSION from CGeneralUtils.cs)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  resolve-version:
+    name: Resolve version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          version="${INPUT_VERSION:-}"
+          if [ -z "$version" ]; then
+            if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+              version="${GITHUB_REF_NAME#v}"
+            else
+              version="$(sed -nE 's/.*APP_VERSION[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' YWML.Core/Utils/GeneralUtils/CGeneralUtils.cs | head -n 1)"
+            fi
+          fi
+          if [ -z "$version" ]; then
+            echo "::error::Could not determine release version."
+            exit 1
+          fi
+          echo "Resolved version: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  windows:
+    name: Windows
+    needs: resolve-version
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish
+        run: dotnet publish YWML.Desktop/YWML.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            $iscc = (Get-Command iscc -ErrorAction Stop).Source
+          }
+          & $iscc "/DMyAppVersion=${{ needs.resolve-version.outputs.version }}" "/DMyOutputDir=dist" Setup.iss
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ywml-windows
+          path: dist/ywml_win_setup.exe
+
+  macos:
+    name: macOS arm64
+    needs: resolve-version
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish
+        run: dotnet publish YWML.Desktop/YWML.Desktop.csproj -c Release -r osx-arm64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none
+
+      - name: Package DMG
+        run: bash packaging/macos/package-dmg.sh YWML.Desktop/bin/Release/net10.0/osx-arm64/publish dist/ywml_mac_arm64.dmg "${{ needs.resolve-version.outputs.version }}"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ywml-macos
+          path: dist/ywml_mac_arm64.dmg
+
+  linux:
+    name: Linux x64
+    needs: resolve-version
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish
+        run: dotnet publish YWML.Desktop/YWML.Desktop.csproj -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none
+
+      - name: Download appimagetool
+        run: |
+          curl -fL --retry 3 -o ./appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x ./appimagetool
+
+      - name: Package AppImage
+        run: bash packaging/linux/package-appimage.sh YWML.Desktop/bin/Release/net10.0/linux-x64/publish dist/ywml_linux_x64.AppImage ./appimagetool
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ywml-linux
+          path: dist/ywml_linux_x64.AppImage
+
+  android:
+    name: Android
+    needs: resolve-version
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check signing secrets
+        id: signing
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_KEYSTORE_BASE64:-}" ] || [ -z "${ANDROID_KEY_ALIAS:-}" ] || [ -z "${ANDROID_KEY_PASS:-}" ]; then
+            echo "::warning::Android signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEY_ALIAS, ANDROID_KEY_PASS) are not configured; skipping signed APK build."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+      - name: Setup .NET
+        if: steps.signing.outputs.enabled == 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Setup Java
+        if: steps.signing.outputs.enabled == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install MAUI Android workload
+        if: steps.signing.outputs.enabled == 'true'
+        run: dotnet workload install maui-android
+
+      - name: Install Android SDK dependencies
+        if: steps.signing.outputs.enabled == 'true'
+        run: dotnet build YWML.Android/YWML.Android.csproj -t:InstallAndroidDependencies -f net10.0-android -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
+
+      - name: Decode keystore
+        if: steps.signing.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/ywml.keystore"
+
+      - name: Clean Android outputs
+        if: steps.signing.outputs.enabled == 'true'
+        run: |
+          rm -rf YWML.Android/obj YWML.Android/bin
+
+      - name: Publish signed APK
+        if: steps.signing.outputs.enabled == 'true'
+        run: |
+          dotnet publish YWML.Android/YWML.Android.csproj -c Release -f net10.0-android -p:AndroidPackageFormats=apk -p:AndroidKeyStore=true -p:AndroidSigningKeyStore="$RUNNER_TEMP/ywml.keystore" -p:AndroidSigningKeyAlias="$ANDROID_KEY_ALIAS" -p:AndroidSigningKeyPass="$ANDROID_KEY_PASS" -p:AndroidSigningStorePass="$ANDROID_KEY_PASS" -p:ApplicationDisplayVersion="${{ needs.resolve-version.outputs.version }}"
+
+      - name: Stage APK
+        if: steps.signing.outputs.enabled == 'true'
+        run: |
+          mkdir -p dist
+          cp YWML.Android/bin/Release/net10.0-android/publish/com.ywml.android-Signed.apk dist/
+
+      - name: Upload artifact
+        if: steps.signing.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ywml-android
+          path: dist/com.ywml.android-Signed.apk
+          if-no-files-found: ignore
+
+  release:
+    name: Publish release
+    needs:
+      - resolve-version
+      - windows
+      - macos
+      - linux
+      - android
+    runs-on: ubuntu-latest
+    if: github.ref_type == 'tag'
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

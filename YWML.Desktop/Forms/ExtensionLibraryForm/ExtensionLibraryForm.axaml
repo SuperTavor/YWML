@@ -1,0 +1,70 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="YWML.Src.Forms.ExtensionLibraryForm"
+        Title="YWML Extension Library"
+        Width="485"
+        Height="420"
+        CanResize="False"
+        CanMaximize="False"
+        WindowStartupLocation="CenterOwner"
+        Opened="ExtensionLibraryForm_Load">
+  <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="12,18,12,12" RowSpacing="10">
+    <TextBlock x:Name="extensionsLabel"
+               Grid.Row="0"
+               Text="EXTENSIONS"
+               Classes="header"
+               HorizontalAlignment="Center"
+               Margin="0,6,0,6" />
+
+    <Border Grid.Row="1"
+            BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+            BorderThickness="1"
+            CornerRadius="8">
+      <TreeView x:Name="extensionsTreeView"
+                FontWeight="SemiBold"
+                SelectionMode="Single"
+                SelectionChanged="extensionsTreeView_AfterSelect" />
+    </Border>
+
+    <Grid Grid.Row="2" ColumnDefinitions="*,10,*">
+      <Button x:Name="installBtn"
+              Grid.Column="0"
+              Content="Install selected extension"
+              HorizontalAlignment="Stretch"
+              Height="32"
+              Click="installBtn_Click" />
+      <Button x:Name="uninstallBtn"
+              Grid.Column="2"
+              Content="Uninstall selected extension"
+              HorizontalAlignment="Stretch"
+              Height="32"
+              Click="uninstallBtn_Click" />
+    </Grid>
+
+    <Grid Grid.Row="3">
+      <Button x:Name="exitBtn"
+              Content="Exit"
+              MinWidth="56"
+              Height="32"
+              HorizontalAlignment="Left"
+              VerticalAlignment="Center"
+              Click="exitBtn_Click" />
+      <StackPanel HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Spacing="2">
+        <TextBlock x:Name="statusLabel"
+                   Text="Status will be displayed here."
+                   FontSize="12"
+                   FontWeight="Bold"
+                   TextAlignment="Center"
+                   HorizontalAlignment="Center" />
+        <TextBlock x:Name="percentageLabel"
+                   Text="0%"
+                   FontSize="12"
+                   FontWeight="SemiBold"
+                   TextAlignment="Center"
+                   HorizontalAlignment="Center" />
+      </StackPanel>
+    </Grid>
+  </Grid>
+</Window>

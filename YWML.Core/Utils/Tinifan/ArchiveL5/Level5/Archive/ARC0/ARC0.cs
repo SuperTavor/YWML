@@ -31,13 +31,19 @@ namespace YWML.Src.Utils.Tinifan.ArchiveL5.Level5.Archive.ARC0
             Header = result.header;
         }
         
-        public void Save(string fileName, IProgress<int> progress = null)
+        public void Save(string fileName, IProgress<int>? progress = null)
         {
             var writer = new ARC0Writer(Directory, Header);
             writer.Save(fileName, progress);
         }
 
-        public byte[] Save(IProgress<int> progress = null)
+        public void Save(Stream stream, IProgress<int>? progress = null)
+        {
+            var writer = new ARC0Writer(Directory, Header);
+            writer.Save(stream, progress);
+        }
+
+        public byte[] Save(IProgress<int>? progress = null)
         {
             var writer = new ARC0Writer(Directory, Header);
             return writer.Save(progress);

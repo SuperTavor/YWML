@@ -1,0 +1,41 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="YWML.Src.Forms.UpdatePromptForm"
+        Title="YWML"
+        Width="460"
+        MinHeight="264"
+        SizeToContent="Height"
+        CanResize="False"
+        CanMaximize="False"
+        WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="16,14,16,16" Spacing="8">
+    <TextBlock x:Name="titleLabel"
+               Text="UPDATE AVAILABLE"
+               FontFamily="{StaticResource BrandFont}"
+               FontSize="20"
+               HorizontalAlignment="Center"
+               TextAlignment="Center"
+               Margin="0,0,0,6" />
+    <TextBlock x:Name="messageLabel"
+               Classes="body"
+               TextWrapping="Wrap"
+               MinHeight="58"
+               Margin="0,0,0,6" />
+    <Button x:Name="installBtn"
+            Content="Install now"
+            HorizontalAlignment="Stretch"
+            Height="34"
+            Click="installBtn_Click" />
+    <Button x:Name="laterBtn"
+            Content="Later"
+            HorizontalAlignment="Stretch"
+            Height="34"
+            IsCancel="True"
+            Click="laterBtn_Click" />
+    <Button x:Name="neverBtn"
+            Content="Don't remind me of this update ever again"
+            HorizontalAlignment="Stretch"
+            Height="34"
+            Click="neverBtn_Click" />
+  </StackPanel>
+</Window>

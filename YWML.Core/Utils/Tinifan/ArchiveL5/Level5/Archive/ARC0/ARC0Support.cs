@@ -1,9 +1,11 @@
 ﻿using System;
+using System.Runtime.InteropServices;
 
 namespace YWML.Src.Utils.Tinifan.ArchiveL5.Level5.Archive.ARC0
 {
     public static class ARC0Support
     {
+        [StructLayout(LayoutKind.Sequential, Pack = 1)]
         public struct Header
         {
             public UInt32 Magic;
@@ -18,7 +20,6 @@ namespace YWML.Src.Utils.Tinifan.ArchiveL5.Level5.Archive.ARC0
             public int TableChunkSize;
             public int Zero1;
 
-            //Hashes?
             public uint Unk2;
             public uint Unk3;
             public uint Unk4;
@@ -30,6 +31,7 @@ namespace YWML.Src.Utils.Tinifan.ArchiveL5.Level5.Archive.ARC0
             public int Zero2;
         }
 
+        [StructLayout(LayoutKind.Sequential, Pack = 1)]
         public struct DirectoryEntry
         {
             public uint Crc32;
@@ -41,6 +43,7 @@ namespace YWML.Src.Utils.Tinifan.ArchiveL5.Level5.Archive.ARC0
             public int DirectoryNameStartOffset;
         }
 
+        [StructLayout(LayoutKind.Sequential, Pack = 1)]
         public struct FileEntry
         {
             public uint Crc32;

@@ -1,0 +1,40 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="YWML.Src.Forms.AutoInstallDirForm"
+        Title="Auto-detect mod installation directory"
+        Width="462"
+        MinHeight="190"
+        SizeToContent="Height"
+        CanResize="False"
+        CanMaximize="False"
+        WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="12,16,12,16" Spacing="12">
+    <TextBlock x:Name="titleLabel"
+               Text="Auto-detect install dir"
+               FontFamily="{StaticResource BrandFont}"
+               FontSize="19"
+               FontWeight="Bold" />
+    <TextBlock x:Name="autogenerateWarningLabel"
+               Classes="hint"
+               TextWrapping="Wrap"
+               Text="To automatically detect your mod installation directory,&#x0a;Choose your emulator, or if you are on a modded 3DS, select &quot;Modded3DS&quot;&#x0a;and click &quot;Generate installation dir&quot;" />
+    <Grid ColumnDefinitions="145,*" Margin="0,4,0,0">
+      <TextBlock x:Name="label1"
+                 Grid.Column="0"
+                 Text="Platform/Emulator"
+                 Classes="body"
+                 VerticalAlignment="Center" />
+      <ComboBox x:Name="platComboBox"
+                Grid.Column="1"
+                HorizontalAlignment="Stretch"
+                FontWeight="SemiBold" />
+    </Grid>
+    <Button x:Name="genModDirBtn"
+            Content="Generate installation dir"
+            Width="227"
+            Height="32"
+            HorizontalAlignment="Center"
+            Margin="0,4,0,0"
+            Click="genModDirBtn_Click" />
+  </StackPanel>
+</Window>

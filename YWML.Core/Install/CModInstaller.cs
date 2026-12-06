@@ -1,4 +1,6 @@
 using YWML.Src.Loader;
+using YWML.Src.Loader.DataClasses;
+using YWML.Src.Plugin;
 
 namespace YWML.Src.Install
 {
@@ -7,21 +9,42 @@ namespace YWML.Src.Install
         public async Task InstallAsync(
             string patchableFaPath,
             string faName,
-            IReadOnlyList<string> modPathsLeastToMostImportant,
+            IReadOnlyList<(string Path, SExeFsMode ExeFsMode)> modsLeastToMostImportant,
             IModInstallTarget target,
             IProgress<string> status,
             IProgress<int> percent)
         {
-            var result = CLoader.ModifyFA(modPathsLeastToMostImportant, patchableFaPath);
+            status.Report("Preparing files...");
+            var result = await Task.Run(() => CLoader.ModifyFA(modsLeastToMostImportant, patchableFaPath));
             try
             {
-                var modifiedFa = result.Archive.Save();
-                await target.InstallAsync(modifiedFa, faName, result.RawFiles, status, percent);
+                await target.InstallAsync(
+                    stream => result.Archive.Save(stream),
+                    faName,
+                    result.RawFiles,
+                    result.ExeFsFiles,
+                    status,
+                    percent);
             }
             finally
             {
                 result.Archive.BaseStream.Close();
             }
+        }
+
+        public async Task InstallPluginAsync(
+            string titleId,
+            IReadOnlyList<(string Path, SExeFsMode ExeFsMode)> modsLeastToMostImportant,
+            IPluginModInstallTarget target,
+            CPluginService pluginService,
+            IProgress<string> status,
+            IProgress<int> percent,
+            CancellationToken cancellationToken = default)
+        {
+            var pluginPath = await pluginService.EnsurePluginAsync(titleId, status, percent, cancellationToken: cancellationToken);
+            status.Report("Preparing files...");
+            var result = await Task.Run(() => CLoader.BuildLoose(modsLeastToMostImportant), cancellationToken);
+            await target.InstallPluginAsync(titleId, pluginPath, result, status, percent, cancellationToken);
         }
     }
 }

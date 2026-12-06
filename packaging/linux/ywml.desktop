@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=YWML
+Comment=Yo-kai Watch Mod Loader
+Exec=YWML.Desktop
+Icon=ywml
+Categories=Game;Utility;
+Terminal=false

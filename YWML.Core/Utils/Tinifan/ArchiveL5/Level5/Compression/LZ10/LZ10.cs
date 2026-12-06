@@ -79,14 +79,18 @@ namespace YWML.Src.Utils.Tinifan.ArchiveL5.Level5.Compression.LZ10
 
         public byte[] Decompress(byte[] data)
         {
+            int expectedSize = data.Length >= 4
+                ? (data[0] >> 3 | data[1] << 5 | data[2] << 13 | data[3] << 21)
+                : 0;
+
             var p = 4;
             var op = 0;
             var mask = 0;
             var flag = 0;
 
-            List<byte> output = new List<byte>();
+            byte[] output = new byte[Math.Max(0, expectedSize)];
 
-            while (p < data.Length)
+            while (p < data.Length && op < output.Length)
             {
                 if (mask == 0)
                 {
@@ -101,9 +105,7 @@ namespace YWML.Src.Utils.Tinifan.ArchiveL5.Level5.Compression.LZ10
                     {
                         break;
                     }
-                    output.Add(data[p]);
-                    p += 1;
-                    op += 1;
+                    output[op++] = data[p++];
                 }
                 else
                 {
@@ -117,12 +119,12 @@ namespace YWML.Src.Utils.Tinifan.ArchiveL5.Level5.Compression.LZ10
                     var pos = (dat & 0x0FFF) + 1;
                     var length = (dat >> 12) + 3;
 
-                    foreach (var i in Enumerable.Range(0, length))
+                    for (int i = 0; i < length && op < output.Length; i++)
                     {
-                        if (op - pos >= 0)
+                        int srcIndex = op - pos;
+                        if (srcIndex >= 0)
                         {
-                            output.Add((byte)(op - pos < output.Count ? output[op - pos] : 0));
-                            op += 1;
+                            output[op++] = output[srcIndex];
                         }
                     }
                 }
@@ -130,7 +132,14 @@ namespace YWML.Src.Utils.Tinifan.ArchiveL5.Level5.Compression.LZ10
                 mask >>= 1;
             }
 
-            return output.ToArray();
+            if (op == output.Length)
+            {
+                return output;
+            }
+
+            var trimmed = new byte[op];
+            Buffer.BlockCopy(output, 0, trimmed, 0, op);
+            return trimmed;
         }
 
         private int GetOccurrenceLength(byte[] newdata, int newStart, int newLength, byte[] olddata, int oldLength, out int disp, Dictionary<int, List<int>> occurrences, int minDisp = 1)

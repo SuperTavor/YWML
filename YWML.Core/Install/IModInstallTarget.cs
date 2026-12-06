@@ -3,7 +3,7 @@ namespace YWML.Src.Install
     public interface IModInstallTarget
     {
         Task InstallAsync(
-            byte[] fa,
+            Action<Stream> writeFa,
             string faName,
             Dictionary<string, string> rawFiles,
             Dictionary<string, string> exeFsFiles,

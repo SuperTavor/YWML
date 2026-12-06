@@ -13,11 +13,17 @@ namespace YWML.Src.Install
             IProgress<string> status,
             IProgress<int> percent)
         {
-            var result = CLoader.ModifyFA(modsLeastToMostImportant, patchableFaPath);
+            status.Report("Preparing files...");
+            var result = await Task.Run(() => CLoader.ModifyFA(modsLeastToMostImportant, patchableFaPath));
             try
             {
-                var modifiedFa = result.Archive.Save();
-                await target.InstallAsync(modifiedFa, faName, result.RawFiles, result.ExeFsFiles, status, percent);
+                await target.InstallAsync(
+                    stream => result.Archive.Save(stream),
+                    faName,
+                    result.RawFiles,
+                    result.ExeFsFiles,
+                    status,
+                    percent);
             }
             finally
             {

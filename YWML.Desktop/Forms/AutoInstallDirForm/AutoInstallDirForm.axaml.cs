@@ -12,7 +12,7 @@ namespace YWML.Src.Forms
             {
                 [SPlatform.Citra] = ("citra-emu", "org.citra_emu.citra"),
                 [SPlatform.Azahar] = ("azahar-emu", "org.azahar_emu.Azahar"),
-                [SPlatform.AzaharPlus] = ("azahar-emu", null),
+                [SPlatform.AzaharPlus] = ("azaharplus-emu", null),
                 [SPlatform.Mandarine] = ("mandarine-emu", null),
             };
 

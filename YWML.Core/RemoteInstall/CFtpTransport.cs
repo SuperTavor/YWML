@@ -7,9 +7,11 @@ namespace YWML.Src.RemoteInstall
     public class CFtpTransport : IFtpTransport
     {
         private AsyncFtpClient? _client;
+        private readonly HashSet<string> _createdDirectories = new(StringComparer.Ordinal);
 
         public async Task ConnectAsync(SFtpConnectionInfo info, CancellationToken cancellationToken = default)
         {
+            _createdDirectories.Clear();
             _client = new AsyncFtpClient(info.Host, "anonymous", "anonymous", info.Port);
             _client.Encoding = Encoding.Latin1;
             await _client.Connect(cancellationToken);
@@ -27,7 +29,11 @@ namespace YWML.Src.RemoteInstall
             foreach (var part in parts)
             {
                 current += "/" + part;
-                await _client.CreateDirectory(current, cancellationToken);
+                if (!_createdDirectories.Contains(current))
+                {
+                    await _client.CreateDirectory(current, cancellationToken);
+                    _createdDirectories.Add(current);
+                }
             }
         }
 
@@ -39,11 +45,12 @@ namespace YWML.Src.RemoteInstall
             }
 
             var progress = percent == null ? null : new Progress<FtpProgress>(p => percent.Report((int)p.Progress));
-            await _client.UploadFile(localPath, remotePath, FtpRemoteExists.Overwrite, true, FtpVerify.None, progress, cancellationToken);
+            await _client.UploadFile(localPath, remotePath, FtpRemoteExists.Overwrite, false, FtpVerify.None, progress, cancellationToken);
         }
 
         public async Task DisconnectAsync()
         {
+            _createdDirectories.Clear();
             if (_client != null)
             {
                 await _client.Disconnect();

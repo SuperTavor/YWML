@@ -2,27 +2,44 @@ namespace YWML.Src.Install
 {
     public static class CModInstallBuilder
     {
-        public static void Build(IInstallDestination destination, byte[] fa, string faName, Dictionary<string, string> rawFiles, Dictionary<string, string> exeFsFiles)
+        public static void Build(IInstallDestination destination, Action<Stream> writeFa, string faName, Dictionary<string, string> rawFiles, Dictionary<string, string> exeFsFiles)
         {
-            using (var faStream = destination.OpenWrite(faName))
+            if (destination is FileSystemInstallDestination fsDestination)
             {
-                faStream.Write(fa, 0, fa.Length);
+                fsDestination.WriteFileAtomically(faName, writeFa);
+            }
+            else
+            {
+                using var faStream = destination.OpenWrite(faName);
+                writeFa(faStream);
             }
 
             foreach (var rawFile in rawFiles)
             {
-                var relativePath = Path.GetRelativePath(rawFile.Value, rawFile.Key);
-                using var sourceStream = File.OpenRead(rawFile.Key);
-                using var destinationStream = destination.OpenWrite(relativePath);
-                sourceStream.CopyTo(destinationStream);
+                CopyFile(rawFile.Key, destination, Path.GetRelativePath(rawFile.Value, rawFile.Key));
             }
 
-            foreach (var exeFsFile in exeFsFiles)
+            if (exeFsFiles.Count > 0)
             {
-                using var sourceStream = File.OpenRead(exeFsFile.Value);
-                using var destinationStream = destination.Parent.OpenWrite(exeFsFile.Key);
-                sourceStream.CopyTo(destinationStream);
+                var parent = destination.Parent;
+                foreach (var exeFsFile in exeFsFiles)
+                {
+                    CopyFile(exeFsFile.Value, parent, exeFsFile.Key);
+                }
             }
+        }
+
+        private static void CopyFile(string sourcePath, IInstallDestination destination, string relativePath)
+        {
+            if (destination is FileSystemInstallDestination fsDestination)
+            {
+                fsDestination.CopyFile(sourcePath, relativePath);
+                return;
+            }
+
+            using var sourceStream = File.OpenRead(sourcePath);
+            using var destinationStream = destination.OpenWrite(relativePath);
+            sourceStream.CopyTo(destinationStream);
         }
     }
 }

@@ -2,6 +2,7 @@ namespace YWML.Src.Install
 {
     public class FileSystemInstallDestination : IInstallDestination
     {
+        private const int STREAM_BUFFER_SIZE = 128 * 1024;
         private readonly string _root;
 
         public FileSystemInstallDestination(string root)
@@ -13,6 +14,56 @@ namespace YWML.Src.Install
 
         public Stream OpenWrite(string relativePath)
         {
+            var path = PreparePath(relativePath);
+            return new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, STREAM_BUFFER_SIZE);
+        }
+
+        internal void WriteFileAtomically(string relativePath, Action<Stream> write)
+        {
+            var path = PreparePath(relativePath);
+            var tempPath = path + ".ywml.tmp";
+            try
+            {
+                using (var stream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, STREAM_BUFFER_SIZE))
+                {
+                    write(stream);
+                }
+
+                File.Move(tempPath, path, overwrite: true);
+            }
+            catch
+            {
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+                throw;
+            }
+        }
+
+        internal void CopyFile(string sourcePath, string relativePath)
+        {
+            var path = PreparePath(relativePath);
+            if (File.Exists(path))
+            {
+                var attrs = File.GetAttributes(path);
+                if ((attrs & FileAttributes.ReadOnly) != 0)
+                {
+                    File.SetAttributes(path, attrs & ~FileAttributes.ReadOnly);
+                }
+            }
+
+            File.Copy(sourcePath, path, overwrite: true);
+
+            var copiedAttrs = File.GetAttributes(path);
+            if ((copiedAttrs & FileAttributes.ReadOnly) != 0)
+            {
+                File.SetAttributes(path, copiedAttrs & ~FileAttributes.ReadOnly);
+            }
+        }
+
+        private string PreparePath(string relativePath)
+        {
             var path = Path.Combine(_root, relativePath);
             var directory = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(directory))
@@ -20,7 +71,7 @@ namespace YWML.Src.Install
                 Directory.CreateDirectory(directory);
             }
 
-            return new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+            return path;
         }
     }
 }

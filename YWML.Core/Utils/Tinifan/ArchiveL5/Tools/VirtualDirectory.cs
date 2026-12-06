@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Drawing;
@@ -359,7 +359,11 @@ namespace YWML.Src.Utils.Tinifan.ArchiveL5.Tools
         public void AddFolder(VirtualDirectory folder)
         {
             Folders.Add(folder);
-            InvalidateCacheAndIndex();
+            lock (_cacheLock)
+            {
+                if (folder.Name != null) _folderCache.TryAdd(folder.Name, folder);
+            }
+            InvalidateIndex();
         }
 
         /// <summary>

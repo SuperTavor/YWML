@@ -1,5 +1,7 @@
 ﻿using YWML.Src.Loader.DataClasses;
 using YWML.Src.Utils.Arc0Ex;
+using YWML.Src.Utils.Tinifan.ArchiveL5.Tools;
+
 namespace YWML.Src.Loader
 {
     public static class CLoader
@@ -8,14 +10,14 @@ namespace YWML.Src.Loader
 
         public static SModLoadResult ModifyFA(IReadOnlyList<(string Path, SExeFsMode ExeFsMode)> modsLeastToMostImportant, string faToLoad)
         {
-            var fs = new FileStream(faToLoad, FileMode.Open, FileAccess.ReadWrite);
+            var fs = new FileStream(faToLoad, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024, FileOptions.SequentialScan);
 
             try
             {
                 var arcEx = new CARC0Ex(fs);
 
                 var filesToPatch = new Dictionary<string, List<string>>();
-                var rawFiles = new Dictionary<string, string>();
+                var rawFilesByRelative = new Dictionary<string, (string FullPath, string ModRoot)>(StringComparer.OrdinalIgnoreCase);
                 var exeFsFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
                 foreach (var mod in modsLeastToMostImportant)
@@ -24,17 +26,24 @@ namespace YWML.Src.Loader
                     var includePath = FindSubdirectory(modPath, "include");
                     var codePath = FindSubdirectory(modPath, CExeFsFolder.Name);
 
-                    foreach (var f in Directory.EnumerateFiles(modPath, "*", SearchOption.AllDirectories)
-                                    .Where(file => !IsInsideDirectory(file, includePath) && !IsInsideDirectory(file, codePath)))
+                    foreach (var file in Directory.EnumerateFiles(modPath, "*", SearchOption.AllDirectories))
                     {
-                        rawFiles[f] = modPath;
+                        if (Path.GetFileName(file).Equals(PROJECT_CONFIG_FILE, StringComparison.OrdinalIgnoreCase)
+                            || IsInsideDirectory(file, includePath)
+                            || IsInsideDirectory(file, codePath))
+                        {
+                            continue;
+                        }
+
+                        var relativePath = Path.GetRelativePath(modPath, file).Replace('\\', '/');
+                        rawFilesByRelative[relativePath] = (file, modPath);
                     }
 
                     if (Directory.Exists(includePath))
                     {
                         foreach (var file in Directory.EnumerateFiles(includePath, "*", SearchOption.AllDirectories))
                         {
-                            var relativePath = Path.GetRelativePath(includePath, file).Replace("\\", "/");
+                            var relativePath = Path.GetRelativePath(includePath, file).Replace('\\', '/');
 
                             if (!filesToPatch.TryGetValue(relativePath, out var paths))
                             {
@@ -56,24 +65,19 @@ namespace YWML.Src.Loader
                     }
                 }
 
-                var singleModFiles = new List<KeyValuePair<string, List<string>>>();
                 var overlapping = new List<(string RelativePath, List<string> Paths)>();
 
                 foreach (var entry in filesToPatch)
                 {
                     if (entry.Value.Count == 1)
                     {
-                        singleModFiles.Add(entry);
+                        var path = entry.Value[0];
+                        arcEx.AddOrReplace(entry.Key, new SubMemoryStream(path, new FileInfo(path).Length));
                     }
                     else
                     {
                         overlapping.Add((entry.Key, entry.Value));
                     }
-                }
-
-                foreach (var entry in singleModFiles)
-                {
-                    arcEx.AddOrReplace(entry.Key, File.ReadAllBytes(entry.Value[0]));
                 }
 
                 if (overlapping.Count == 1)
@@ -98,9 +102,7 @@ namespace YWML.Src.Loader
                 return new SModLoadResult
                 {
                     Archive = arcEx,
-                    RawFiles = rawFiles
-                        .Where(x => !Path.GetFileName(x.Key).Equals(PROJECT_CONFIG_FILE, StringComparison.OrdinalIgnoreCase))
-                        .ToDictionary(x => x.Key, x => x.Value),
+                    RawFiles = rawFilesByRelative.Values.ToDictionary(x => x.FullPath, x => x.ModRoot),
                     ExeFsFiles = exeFsFiles,
                 };
             }
@@ -132,6 +134,5 @@ namespace YWML.Src.Loader
 
             return Path.Combine(root, name);
         }
-
     }
 }

@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace YWML.Src.Utils.Tinifan.ArchiveL5.Tools
@@ -103,9 +104,9 @@ namespace YWML.Src.Utils.Tinifan.ArchiveL5.Tools
             return data;
         }
 
-        public long Find<T>(T search, uint start) where T : struct, IEquatable<T>
+        public long Find<T>(T search, uint start) where T : unmanaged, IEquatable<T>
         {
-            int count = (int)(_stream.Length - start) / Marshal.SizeOf(typeof(T));
+            int count = (int)(_stream.Length - start) / Unsafe.SizeOf<T>();
 
             long temp = _stream.Position;
             Seek(start);
@@ -117,7 +118,7 @@ namespace YWML.Src.Utils.Tinifan.ArchiveL5.Tools
 
             if (foundIndex != -1)
             {
-                return start + foundIndex * Marshal.SizeOf(typeof(T));
+                return start + foundIndex * Unsafe.SizeOf<T>();
             }
             else
             {
@@ -125,7 +126,7 @@ namespace YWML.Src.Utils.Tinifan.ArchiveL5.Tools
             }
         }
 
-        public void SeekOf<T>(T search, uint start) where T : struct, IEquatable<T>
+        public void SeekOf<T>(T search, uint start) where T : unmanaged, IEquatable<T>
         {
             long pos = Find(search, start);
 
@@ -144,25 +145,35 @@ namespace YWML.Src.Utils.Tinifan.ArchiveL5.Tools
             Console.WriteLine(_stream.Position.ToString("X"));
         }
 
-        public T ReadStruct<T>()
+        public T ReadStruct<T>() where T : unmanaged
         {
-            int size = Marshal.SizeOf(typeof(T));
-            byte[] bytes = new byte[size];
-            _stream.Read(bytes, 0, size);
+            int size = Unsafe.SizeOf<T>();
+            Span<byte> bytes = size <= 128 ? stackalloc byte[size] : new byte[size];
+            _stream.ReadAtLeast(bytes, size, throwOnEndOfStream: false);
 
             if (BigEndian)
-                Array.Reverse(bytes);
+                bytes.Reverse();
 
-            GCHandle handle = GCHandle.Alloc(bytes, GCHandleType.Pinned);
-            T theStructure = (T)Marshal.PtrToStructure(handle.AddrOfPinnedObject(), typeof(T));
-            handle.Free();
-
-            return theStructure;
+            return MemoryMarshal.Read<T>(bytes);
         }
 
-        public T[] ReadMultipleStruct<T>(int count)
+        public T[] ReadMultipleStruct<T>(int count) where T : unmanaged
         {
-            return Enumerable.Range(0, count).Select(x => ReadStruct<T>()).ToArray();
+            if (count <= 0)
+                return Array.Empty<T>();
+
+            var result = new T[count];
+            if (!BigEndian && BitConverter.IsLittleEndian)
+            {
+                Span<byte> dest = MemoryMarshal.AsBytes(result.AsSpan());
+                _stream.ReadAtLeast(dest, dest.Length, throwOnEndOfStream: false);
+                return result;
+            }
+
+            for (int i = 0; i < count; i++)
+                result[i] = ReadStruct<T>();
+
+            return result;
         }
     }
 }

@@ -10,7 +10,7 @@ namespace YWML.Src.Install
         }
 
         public Task InstallAsync(
-            byte[] fa,
+            Action<Stream> writeFa,
             string faName,
             Dictionary<string, string> rawFiles,
             Dictionary<string, string> exeFsFiles,
@@ -19,7 +19,7 @@ namespace YWML.Src.Install
             CancellationToken cancellationToken = default)
         {
             status.Report("Preparing files...");
-            return Task.Run(() => CModInstallBuilder.Build(_destination, fa, faName, rawFiles, exeFsFiles), cancellationToken);
+            return Task.Run(() => CModInstallBuilder.Build(_destination, writeFa, faName, rawFiles, exeFsFiles), cancellationToken);
         }
     }
 }

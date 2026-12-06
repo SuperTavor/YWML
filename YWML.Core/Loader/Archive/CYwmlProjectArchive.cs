@@ -86,39 +86,37 @@ namespace YWML.Src.Loader.Archive
             progress?.Report(0);
             long extractedBytes = 0;
 
-            foreach (var entry in _reader.Entries)
-            {
-                if (!TryGetRelativePath(entry, levelPrefix, out var relative))
+            _reader.ReadEntriesSequentially(
+                entry => TryGetRelativePath(entry, levelPrefix, out _),
+                (entry, entryStream) =>
                 {
-                    continue;
-                }
+                    TryGetRelativePath(entry, levelPrefix, out var relative);
+                    var targetPath = ResolveSafePath(destinationRoot, relative);
 
-                var targetPath = ResolveSafePath(destinationRoot, relative);
+                    if (entry.IsDirectory)
+                    {
+                        Directory.CreateDirectory(targetPath);
+                        return;
+                    }
 
-                if (entry.IsDirectory)
-                {
-                    Directory.CreateDirectory(targetPath);
-                    continue;
-                }
+                    var targetDirectory = Path.GetDirectoryName(targetPath);
+                    if (!string.IsNullOrEmpty(targetDirectory))
+                    {
+                        Directory.CreateDirectory(targetDirectory);
+                    }
 
-                var targetDirectory = Path.GetDirectoryName(targetPath);
-                if (!string.IsNullOrEmpty(targetDirectory))
-                {
-                    Directory.CreateDirectory(targetDirectory);
-                }
+                    if (entryStream != null)
+                    {
+                        using var fileStream = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None);
+                        entryStream.CopyTo(fileStream);
+                    }
 
-                using (var entryStream = _reader.OpenEntry(entry))
-                using (var fileStream = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None))
-                {
-                    entryStream.CopyTo(fileStream);
-                }
-
-                extractedBytes += entry.Size;
-                if (progress != null && totalBytes > 0)
-                {
-                    progress.Report((int)Math.Min(100, extractedBytes * 100 / totalBytes));
-                }
-            }
+                    extractedBytes += entry.Size;
+                    if (progress != null && totalBytes > 0)
+                    {
+                        progress.Report((int)Math.Min(100, extractedBytes * 100 / totalBytes));
+                    }
+                });
 
             progress?.Report(100);
         }

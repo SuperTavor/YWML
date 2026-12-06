@@ -1,12 +1,14 @@
-﻿using System.IO;
-using System.Linq;
+﻿using System;
+using System.IO;
 using System.Text;
 using YWML.Src.Utils.Tinifan.ArchiveL5.Tools;
 using YWML.Src.Utils.Tinifan.ArchiveL5.Level5.Compression;
+
 namespace YWML.Src.Utils.Tinifan.ArchiveL5.Level5.Archive.ARC0
 {
     public class ARC0Reader
     {
+        private static readonly Encoding ShiftJisEncoding = Encoding.GetEncoding("Shift-JIS");
         private readonly Stream _baseStream;
 
         public ARC0Reader(Stream stream)
@@ -16,66 +18,77 @@ namespace YWML.Src.Utils.Tinifan.ArchiveL5.Level5.Archive.ARC0
 
         public (VirtualDirectory directory, ARC0Support.Header header) Read()
         {
-            VirtualDirectory folder = new VirtualDirectory();
+            VirtualDirectory root = new VirtualDirectory("");
 
             BinaryDataReader data = new BinaryDataReader(_baseStream);
             var header = data.ReadStruct<ARC0Support.Header>();
 
-            // directory entries
             data.Seek((uint)header.DirectoryEntriesOffset);
             byte[] directoryEntriesComp = data.GetSection(header.DirectoryHashOffset - header.DirectoryEntriesOffset);
             var directoryEntries = DecompressBlockTo<ARC0Support.DirectoryEntry>(directoryEntriesComp, header.DirectoryEntriesCount);
 
-            // directory hashes
-            data.Seek((uint)header.DirectoryHashOffset);
-            byte[] directoryHashesComp = data.GetSection(header.FileEntriesOffset - header.DirectoryHashOffset);
-            var directoryHashes = DecompressBlockTo<uint>(directoryHashesComp, header.DirectoryHashCount);
-
-            // File Entry Table
             data.Seek((uint)header.FileEntriesOffset);
             var fileEntriesComp = data.GetSection(header.NameOffset - header.FileEntriesOffset);
             var fileEntries = DecompressBlockTo<ARC0Support.FileEntry>(fileEntriesComp, header.FileEntriesCount);
 
-            // NameTable
             data.Seek((uint)header.NameOffset);
             byte[] fileNamesComp = Compressor.Decompress(data.GetSection(header.DataOffset - header.NameOffset));
-            BinaryDataReader fileNames = new BinaryDataReader(fileNamesComp);
+            ReadOnlySpan<byte> fileNamesSpan = fileNamesComp;
 
             foreach (var directory in directoryEntries)
             {
-                fileNames.Seek((uint)directory.DirectoryNameStartOffset);
-                string directoryName = fileNames.ReadString(Encoding.GetEncoding("Shift-JIS"));
-                VirtualDirectory newFolder = new VirtualDirectory(directoryName);
+                string directoryName = ReadNullTerminatedString(fileNamesSpan, directory.DirectoryNameStartOffset);
+                VirtualDirectory targetFolder = root;
 
-                var filesInDirectory = fileEntries.Skip(directory.FirstFileIndex).Take(directory.FileCount);
-
-                foreach (var file in filesInDirectory)
+                if (directoryName.Length > 0)
                 {
-                    fileNames.Seek((uint)(directory.FileNameStartOffset + file.NameOffsetInFolder));
-                    var fileName = fileNames.ReadString(Encoding.GetEncoding("Shift-JIS"));
+                    var parts = directoryName.Split('/', StringSplitOptions.RemoveEmptyEntries);
+                    for (int p = 0; p < parts.Length; p++)
+                    {
+                        var segment = parts[p];
+                        var next = targetFolder.GetFolder(segment);
+                        if (next == null)
+                        {
+                            next = new VirtualDirectory(segment);
+                            targetFolder.AddFolder(next);
+                        }
 
-                    if (directoryName == "")
-                    {
-                        folder.AddFile(fileName, new SubMemoryStream(_baseStream, header.DataOffset + file.FileOffset, file.FileSize));
-                    }
-                    else
-                    {
-                        newFolder.AddFile(fileName, new SubMemoryStream(_baseStream, header.DataOffset + file.FileOffset, file.FileSize));
+                        targetFolder = next;
                     }
                 }
 
-                folder.AddFolder(newFolder);
+                if (directory.FileCount > 0)
+                {
+                    targetFolder.Files.EnsureCapacity(targetFolder.Files.Count + directory.FileCount);
+                    int firstIndex = directory.FirstFileIndex;
+                    for (int i = 0; i < directory.FileCount; i++)
+                    {
+                        var file = fileEntries[firstIndex + i];
+                        string fileName = ReadNullTerminatedString(fileNamesSpan, directory.FileNameStartOffset + (int)file.NameOffsetInFolder);
+                        targetFolder.Files[fileName] = new SubMemoryStream(_baseStream, (long)header.DataOffset + file.FileOffset, file.FileSize);
+                    }
+                }
             }
 
-            folder.Reorganize();
-            folder.SortAlphabetically();
-
-            return (folder, header);
+            return (root, header);
         }
 
-        private T[] DecompressBlockTo<T>(byte[] data, int count)
+        private static string ReadNullTerminatedString(ReadOnlySpan<byte> table, int offset)
         {
-            BinaryDataReader tableDecomp = new BinaryDataReader(Compressor.Decompress(data));
+            ReadOnlySpan<byte> slice = table.Slice(offset);
+            int zeroIndex = slice.IndexOf((byte)0);
+            if (zeroIndex >= 0)
+            {
+                slice = slice.Slice(0, zeroIndex);
+            }
+
+            return slice.Length == 0 ? string.Empty : ShiftJisEncoding.GetString(slice);
+        }
+
+        private static T[] DecompressBlockTo<T>(byte[] data, int count) where T : unmanaged
+        {
+            byte[] decompressed = Compressor.Decompress(data);
+            using var tableDecomp = new BinaryDataReader(decompressed);
             return tableDecomp.ReadMultipleStruct<T>(count);
         }
     }

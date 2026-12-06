@@ -1,3 +1,5 @@
+using YWML.Src.Loader.DataClasses;
+
 namespace YWML.Src.Install
 {
     public static class CModInstallBuilder
@@ -27,6 +29,55 @@ namespace YWML.Src.Install
                     CopyFile(exeFsFile.Value, parent, exeFsFile.Key);
                 }
             }
+        }
+
+        public static void BuildPlugin(IInstallDestination sdRootDestination, string titleId, string pluginPath, SPluginModLoadResult modResult, IInstallDestination? exeFsDestination = null)
+        {
+            var romfsRoot = $"mods/{titleId}/romfs";
+            var ipsRoot = $"mods/{titleId}/ips";
+            var pluginRelativePath = $"luma/plugins/{titleId}/plugin.3gx";
+
+            sdRootDestination.DeleteDirectory(romfsRoot);
+            sdRootDestination.DeleteDirectory(ipsRoot);
+            CopyFile(pluginPath, sdRootDestination, pluginRelativePath);
+
+            foreach (var looseFile in modResult.LooseFiles)
+            {
+                CopyFile(looseFile.Value, sdRootDestination, CombineRelative(romfsRoot, looseFile.Key));
+            }
+
+            foreach (var mergedFile in modResult.MergedFiles)
+            {
+                using var stream = sdRootDestination.OpenWrite(CombineRelative(romfsRoot, mergedFile.Key));
+                stream.Write(mergedFile.Value, 0, mergedFile.Value.Length);
+            }
+
+            foreach (var ipsFile in modResult.IpsFiles)
+            {
+                CopyFile(ipsFile.Value, sdRootDestination, CombineRelative(ipsRoot, ipsFile.Key));
+            }
+
+            if (modResult.ExeFsFiles.Count > 0)
+            {
+                var exeFsRoot = exeFsDestination == null ? $"luma/titles/{titleId}" : string.Empty;
+                var exeFsTarget = exeFsDestination ?? sdRootDestination;
+
+                foreach (var exeFsFile in modResult.ExeFsFiles)
+                {
+                    CopyFile(exeFsFile.Value, exeFsTarget, CombineRelative(exeFsRoot, exeFsFile.Key));
+                }
+            }
+        }
+
+        private static string CombineRelative(string root, string relativePath)
+        {
+            var normalizedRelative = relativePath.Replace('\\', '/').TrimStart('/');
+            if (root.Length == 0)
+            {
+                return normalizedRelative;
+            }
+
+            return root.TrimEnd('/') + "/" + normalizedRelative;
         }
 
         private static void CopyFile(string sourcePath, IInstallDestination destination, string relativePath)

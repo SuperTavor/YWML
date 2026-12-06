@@ -1,5 +1,6 @@
 using YWML.Src.Loader;
 using YWML.Src.Loader.DataClasses;
+using YWML.Src.Plugin;
 
 namespace YWML.Src.Install
 {
@@ -29,6 +30,21 @@ namespace YWML.Src.Install
             {
                 result.Archive.BaseStream.Close();
             }
+        }
+
+        public async Task InstallPluginAsync(
+            string titleId,
+            IReadOnlyList<(string Path, SExeFsMode ExeFsMode)> modsLeastToMostImportant,
+            IPluginModInstallTarget target,
+            CPluginService pluginService,
+            IProgress<string> status,
+            IProgress<int> percent,
+            CancellationToken cancellationToken = default)
+        {
+            var pluginPath = await pluginService.EnsurePluginAsync(titleId, status, percent, cancellationToken: cancellationToken);
+            status.Report("Preparing files...");
+            var result = await Task.Run(() => CLoader.BuildLoose(modsLeastToMostImportant), cancellationToken);
+            await target.InstallPluginAsync(titleId, pluginPath, result, status, percent, cancellationToken);
         }
     }
 }

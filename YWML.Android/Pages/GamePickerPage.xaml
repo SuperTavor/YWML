@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="YWML.Android.Pages.GamePickerPage"
+             Shell.NavBarIsVisible="False"
+             BackgroundColor="{StaticResource OffBlack}">
+
+    <Grid RowDefinitions="Auto,Auto,*"
+          Padding="16"
+          RowSpacing="12">
+        <Grid Grid.Row="0"
+              ColumnDefinitions="*,Auto">
+            <Label Grid.Column="0"
+                   Text="SELECT GAME"
+                   FontSize="24"
+                   FontFamily="monospace"
+                   HorizontalOptions="Center"
+                   VerticalOptions="Center" />
+            <Button Grid.Column="1"
+                    Text="✕"
+                    Style="{StaticResource IconButton}"
+                    Clicked="OnClose" />
+        </Grid>
+        <Border Grid.Row="1"
+                BackgroundColor="{StaticResource Secondary}"
+                Stroke="{StaticResource Gray600}"
+                StrokeThickness="1"
+                Padding="12,2">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="12" />
+            </Border.StrokeShape>
+            <Entry x:Name="SearchEntry"
+                   Placeholder="Search game, region, or Title ID..."
+                   TextChanged="OnSearchChanged" />
+        </Border>
+        <ScrollView Grid.Row="2">
+            <VerticalStackLayout x:Name="GameList" Spacing="8" />
+        </ScrollView>
+    </Grid>
+
+</ContentPage>

@@ -9,6 +9,7 @@ namespace YWML.Src.Forms
     public partial class FtpConnectionForm : Window
     {
         private readonly string _titleId = string.Empty;
+        private readonly bool _isPluginMode;
 
         public SFtpConnectionInfo? ConnectionInfo { get; private set; }
         public string? RemoteRoot { get; private set; }
@@ -18,12 +19,13 @@ namespace YWML.Src.Forms
             InitializeComponent();
         }
 
-        public FtpConnectionForm(string titleId, SFtpConnectionInfo? existingConnection = null)
+        public FtpConnectionForm(string titleId, SFtpConnectionInfo? existingConnection = null, bool isPluginMode = false)
             : this()
         {
             _titleId = titleId;
+            _isPluginMode = isPluginMode;
 
-            RemoteRoot = CRemotePath.GetModded3dsRomfsRoot(titleId);
+            RemoteRoot = _isPluginMode ? CRemotePath.GetModded3dsPluginRomfsRoot(titleId) : CRemotePath.GetModded3dsRomfsRoot(titleId);
             infoLabel.Text = $"Upload the mod directly to a modded 3DS running an FTP server (ftpd).\r\nTarget: {RemoteRoot}";
 
             var prefilled = existingConnection ?? GetSavedConnectionInfo();
@@ -104,7 +106,7 @@ namespace YWML.Src.Forms
             }
 
             ConnectionInfo = connection;
-            RemoteRoot = CRemotePath.GetModded3dsRomfsRoot(_titleId);
+            RemoteRoot = _isPluginMode ? CRemotePath.GetModded3dsPluginRomfsRoot(_titleId) : CRemotePath.GetModded3dsRomfsRoot(_titleId);
             Close(true);
         }
     }

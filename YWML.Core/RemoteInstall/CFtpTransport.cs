@@ -37,6 +37,33 @@ namespace YWML.Src.RemoteInstall
             }
         }
 
+        public async Task DeleteDirectoryAsync(string remotePath, CancellationToken cancellationToken = default)
+        {
+            if (_client == null)
+            {
+                throw new InvalidOperationException("FTP client is not connected.");
+            }
+
+            var normalized = CRemotePath.Combine(string.Empty, remotePath);
+            if (normalized.Length > 1)
+            {
+                normalized = normalized.TrimEnd('/');
+            }
+
+            if (normalized == "/")
+            {
+                throw new ArgumentException("Refusing to delete the remote root directory.", nameof(remotePath));
+            }
+
+            if (await _client.DirectoryExists(normalized, cancellationToken))
+            {
+                await _client.DeleteDirectory(normalized, cancellationToken);
+            }
+
+            _createdDirectories.Remove(normalized);
+            _createdDirectories.RemoveWhere(path => path.StartsWith(normalized + "/", StringComparison.Ordinal));
+        }
+
         public async Task UploadFileAsync(string localPath, string remotePath, IProgress<int>? percent = null, CancellationToken cancellationToken = default)
         {
             if (_client == null)

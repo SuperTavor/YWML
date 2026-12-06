@@ -41,6 +41,46 @@ namespace YWML.Src.Install
             }
         }
 
+        public void DeleteDirectory(string relativePath)
+        {
+            var path = Path.Combine(_root, relativePath);
+            if (!Directory.Exists(path))
+            {
+                return;
+            }
+
+            ClearReadOnly(path);
+            Directory.Delete(path, true);
+        }
+
+        private static void ClearReadOnly(string path)
+        {
+            var rootAttributes = File.GetAttributes(path);
+            if ((rootAttributes & FileAttributes.ReadOnly) != 0)
+            {
+                File.SetAttributes(path, rootAttributes & ~FileAttributes.ReadOnly);
+            }
+
+            foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
+            {
+                ClearReadOnlyAttribute(file);
+            }
+
+            foreach (var directory in Directory.EnumerateDirectories(path, "*", SearchOption.AllDirectories))
+            {
+                ClearReadOnlyAttribute(directory);
+            }
+        }
+
+        private static void ClearReadOnlyAttribute(string path)
+        {
+            var attributes = File.GetAttributes(path);
+            if ((attributes & FileAttributes.ReadOnly) != 0)
+            {
+                File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
+            }
+        }
+
         internal void CopyFile(string sourcePath, string relativePath)
         {
             var path = PreparePath(relativePath);

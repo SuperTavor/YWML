@@ -34,5 +34,21 @@ namespace YWML.Src.Forms
 
             progressBar.Value = Math.Clamp(percent, (int)progressBar.Minimum, (int)progressBar.Maximum);
         }
+
+        public void SetStatus(string status)
+        {
+            if (_isClosed)
+            {
+                return;
+            }
+
+            if (!Dispatcher.UIThread.CheckAccess())
+            {
+                Dispatcher.UIThread.Post(() => SetStatus(status));
+                return;
+            }
+
+            statusLabel.Text = status;
+        }
     }
 }

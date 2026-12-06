@@ -18,6 +18,7 @@ using YWML.Src.RemoteInstall;
 using YWML.Src.RemoteInstall.DataClasses;
 using YWML.Src.Utils.GeneralUtils;
 using YWML.Src.Warnings;
+using YWML.Src.Warnings.DataClasses;
 
 namespace YWML.Src.Forms.LoadForm
 {
@@ -934,96 +935,147 @@ namespace YWML.Src.Forms.LoadForm
 
         private async void addByFolderItem_Click(object? sender, RoutedEventArgs e)
         {
-            var selectedPath = await CUiUtils.ChooseFolderAsync(this, "Select the mod folder you want to add");
-            if (selectedPath == null)
+            var selectedPaths = await CUiUtils.ChooseFoldersAsync(this, "Select the mod folder(s) you want to add");
+            if (selectedPaths.Count == 0)
             {
                 return;
             }
 
-            try
-            {
-                var exeFsMode = await ResolveExeFsModeAsync(selectedPath);
-                if (exeFsMode == null)
-                {
-                    return;
-                }
+            var errors = new List<(string Name, string Message)>();
 
-                var project = CYwmlProjectReader.Read(selectedPath);
-                AddModToTree(project, selectedPath, exeFsMode.Value);
-            }
-            catch (FileNotFoundException)
+            foreach (var selectedPath in selectedPaths)
             {
-                await CUiUtils.ShowMessageAsync(this, "Invalid YWML project: make sure you have a project configuration file (ywml.json)");
+                try
+                {
+                    var project = CYwmlProjectReader.Read(selectedPath);
+                    var exeFsMode = await ResolveExeFsModeAsync(selectedPath, selectedPaths.Count > 1 ? project.DisplayName : null);
+                    if (exeFsMode == null)
+                    {
+                        continue;
+                    }
+
+                    AddModToTree(project, selectedPath, exeFsMode.Value);
+                }
+                catch (FileNotFoundException)
+                {
+                    errors.Add((
+                        GetFolderName(selectedPath),
+                        "Invalid YWML project: make sure you have a project configuration file (ywml.json)"));
+                }
+                catch (InvalidDataException ex)
+                {
+                    errors.Add((GetFolderName(selectedPath), WRONG_STRUCT_MSG + ex.Message));
+                }
             }
-            catch (InvalidDataException ex)
+
+            if (errors.Count > 0)
             {
-                await CUiUtils.ShowMessageAsync(this, WRONG_STRUCT_MSG + ex.Message);
+                await CUiUtils.ShowMessageAsync(this, BuildErrorsMessage("mod folder", selectedPaths.Count, errors));
             }
         }
 
         private async void addByArchiveItem_Click(object? sender, RoutedEventArgs e)
         {
-            var archivePath = await CUiUtils.ChooseArchiveFileAsync(this, "Select the mod archive you want to add");
-            if (archivePath == null)
+            var archivePaths = await CUiUtils.ChooseArchiveFilesAsync(this, "Select the mod archive(s) you want to add");
+            if (archivePaths.Count == 0)
             {
                 return;
             }
 
-            var loadingForm = new ArchiveLoadingForm(Path.GetFileName(archivePath));
+            var importedMods = new List<(string ProjectPath, CYwmlProject Project)>();
+            var errors = new List<(string Name, string Message)>();
+
+            var loadingForm = new ArchiveLoadingForm();
             loadingForm.Show(this);
             IsEnabled = false;
 
             try
             {
                 var progress = new Progress<int>(loadingForm.SetProgress);
-                var imported = await Task.Run(() => _archiveImporter.Import(archivePath, progress));
-                loadingForm.Close();
-                IsEnabled = true;
 
-                var archiveExeFsMode = await ResolveExeFsModeAsync(imported.ProjectPath);
-                if (archiveExeFsMode == null)
+                for (int i = 0; i < archivePaths.Count; i++)
                 {
-                    return;
+                    var archivePath = archivePaths[i];
+                    var fileName = Path.GetFileName(archivePath);
+                    loadingForm.SetStatus(archivePaths.Count == 1
+                        ? $"Loading {fileName}..."
+                        : $"Loading ({i + 1}/{archivePaths.Count}) {fileName}...");
+                    loadingForm.SetProgress(0);
+
+                    try
+                    {
+                        var imported = await Task.Run(() => _archiveImporter.Import(archivePath, progress));
+                        importedMods.Add(imported);
+                    }
+                    catch (NotSupportedException ex)
+                    {
+                        errors.Add((fileName, ex.Message));
+                    }
+                    catch (FileNotFoundException)
+                    {
+                        errors.Add((fileName, WRONG_STRUCT_MSG + "ywml.json was not found after extraction"));
+                    }
+                    catch (InvalidDataException ex)
+                    {
+                        errors.Add((fileName, $"Invalid YWML project archive:\n\n{ex.Message}"));
+                    }
+                    catch (Exception ex)
+                    {
+                        errors.Add((fileName, $"Could not read the archive:\n\n{ex.Message}"));
+                    }
                 }
-                AddModToTree(imported.Project, imported.ProjectPath, archiveExeFsMode.Value);
-            }
-            catch (NotSupportedException ex)
-            {
-                loadingForm.Close();
-                IsEnabled = true;
-                await CUiUtils.ShowMessageAsync(this, ex.Message);
-            }
-            catch (FileNotFoundException)
-            {
-                loadingForm.Close();
-                IsEnabled = true;
-                await CUiUtils.ShowMessageAsync(this, WRONG_STRUCT_MSG + "ywml.json was not found after extraction");
-            }
-            catch (InvalidDataException ex)
-            {
-                loadingForm.Close();
-                IsEnabled = true;
-                await CUiUtils.ShowMessageAsync(this, $"Invalid YWML project archive:\n\n{ex.Message}");
-            }
-            catch (Exception ex)
-            {
-                loadingForm.Close();
-                IsEnabled = true;
-                await CUiUtils.ShowMessageAsync(this, $"Could not read the archive:\n\n{ex.Message}");
             }
             finally
             {
                 IsEnabled = true;
                 loadingForm.Close();
             }
+
+            foreach (var imported in importedMods)
+            {
+                var exeFsMode = await ResolveExeFsModeAsync(imported.ProjectPath, archivePaths.Count > 1 ? imported.Project.DisplayName : null);
+                if (exeFsMode == null)
+                {
+                    continue;
+                }
+
+                AddModToTree(imported.Project, imported.ProjectPath, exeFsMode.Value);
+            }
+
+            if (errors.Count > 0)
+            {
+                await CUiUtils.ShowMessageAsync(this, BuildErrorsMessage("mod archive", archivePaths.Count, errors));
+            }
         }
 
-        private async Task<SExeFsMode?> ResolveExeFsModeAsync(string modPath)
+        private static string GetFolderName(string path)
+        {
+            var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
+            return string.IsNullOrEmpty(name) ? path : name;
+        }
+
+        private static string BuildErrorsMessage(string subject, int selectedCount, List<(string Name, string Message)> errors)
+        {
+            if (selectedCount == 1)
+            {
+                return errors[0].Message;
+            }
+
+            var details = string.Join("\n\n", errors.Select(error => $"{error.Name}: {error.Message}"));
+            return $"Could not add the following {subject}s:\n\n{details}";
+        }
+
+        private async Task<SExeFsMode?> ResolveExeFsModeAsync(string modPath, string? modName = null)
         {
             var warning = CWarningService.CheckExeFs(modPath);
             if (warning == null)
             {
                 return SExeFsMode.ValidOnly;
+            }
+
+            if (!string.IsNullOrWhiteSpace(modName))
+            {
+                warning = new SModWarning(warning.Title, $"{modName}\n\n{warning.Message}");
             }
 
             return await ModWarningForm.ShowChoiceAsync(this, warning);

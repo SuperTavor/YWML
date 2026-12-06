@@ -16,12 +16,26 @@ namespace YWML.Src.Forms
             return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
         }
 
-        public static async Task<string?> ChooseArchiveFileAsync(Window owner, string title)
+        public static async Task<IReadOnlyList<string>> ChooseFoldersAsync(Window owner, string description)
+        {
+            var folders = await owner.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = description,
+                AllowMultiple = true,
+            });
+
+            return folders
+                .Select(folder => folder.TryGetLocalPath())
+                .OfType<string>()
+                .ToList();
+        }
+
+        public static async Task<IReadOnlyList<string>> ChooseArchiveFilesAsync(Window owner, string title)
         {
             var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
                 Title = title,
-                AllowMultiple = false,
+                AllowMultiple = true,
                 FileTypeFilter = new[]
                 {
                     new FilePickerFileType("YWML mod archive (*.zip;*.7z)")
@@ -31,7 +45,10 @@ namespace YWML.Src.Forms
                 },
             });
 
-            return files.Count > 0 ? files[0].TryGetLocalPath() : null;
+            return files
+                .Select(file => file.TryGetLocalPath())
+                .OfType<string>()
+                .ToList();
         }
 
         public static async Task ShowMessageAsync(Window? owner, string message, string title = "YWML")

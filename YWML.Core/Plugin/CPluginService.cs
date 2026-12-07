@@ -22,28 +22,21 @@ namespace YWML.Src.Plugin
             return _cacheDir ?? CGeneralUtils.PluginCacheDir;
         }
 
-        public string GetCachedPluginPath(string titleId)
+        public string GetCachedPluginPath()
         {
-            return Path.Combine(GetCacheDir(), titleId.ToUpperInvariant(), "plugin.3gx");
+            return Path.Combine(GetCacheDir(), "plugin.3gx");
         }
 
-        public bool IsCached(string titleId)
+        public bool IsCached()
         {
-            return !string.IsNullOrWhiteSpace(titleId) && File.Exists(GetCachedPluginPath(titleId));
+            return File.Exists(GetCachedPluginPath());
         }
 
-        public async Task<string> EnsurePluginAsync(string titleId, IProgress<string>? status = null, IProgress<int>? percent = null, bool forceRefresh = false, CancellationToken cancellationToken = default)
+        public async Task<string> EnsurePluginAsync(IProgress<string>? status = null, IProgress<int>? percent = null, bool forceRefresh = false, CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(titleId))
+            if (!forceRefresh && IsCached())
             {
-                throw new ArgumentException("A title ID is required.", nameof(titleId));
-            }
-
-            var normalizedTitleId = titleId.Trim().ToUpperInvariant();
-
-            if (!forceRefresh && IsCached(normalizedTitleId))
-            {
-                return GetCachedPluginPath(normalizedTitleId);
+                return GetCachedPluginPath();
             }
 
             var cacheDir = GetCacheDir();
@@ -58,7 +51,7 @@ namespace YWML.Src.Plugin
                 cancellationToken.ThrowIfCancellationRequested();
 
                 status?.Report("Extracting plugin...");
-                ExtractArchivedPlugins(archivePath, cacheDir, normalizedTitleId, cancellationToken);
+                ExtractPlugin(archivePath, cancellationToken);
             }
             finally
             {
@@ -68,17 +61,20 @@ namespace YWML.Src.Plugin
                 }
             }
 
-            return GetCachedPluginPath(normalizedTitleId);
+            return GetCachedPluginPath();
         }
 
-        private void ExtractArchivedPlugins(string archivePath, string cacheDir, string normalizedTitleId, CancellationToken cancellationToken)
+        private void ExtractPlugin(string archivePath, CancellationToken cancellationToken)
         {
-            byte[]? fallbackPlugin = null;
+            var pluginPath = GetCachedPluginPath();
+            Directory.CreateDirectory(Path.GetDirectoryName(pluginPath)!);
+
+            var extracted = false;
 
             using (var reader = CArchiveReaderFactory.Open(archivePath))
             {
                 reader.ReadEntriesSequentially(
-                    entry => !entry.IsDirectory && entry.FullName.EndsWith(".3gx", StringComparison.OrdinalIgnoreCase),
+                    entry => !extracted && !entry.IsDirectory && entry.FullName.EndsWith(".3gx", StringComparison.OrdinalIgnoreCase),
                     (entry, stream) =>
                     {
                         if (stream == null)
@@ -88,54 +84,16 @@ namespace YWML.Src.Plugin
 
                         cancellationToken.ThrowIfCancellationRequested();
 
-                        using var buffer = new MemoryStream();
-                        stream.CopyTo(buffer);
-                        var pluginBytes = buffer.ToArray();
-
-                        if (TryGetParentTitleId(entry.FullName, out var entryTitleId))
-                        {
-                            var entryPluginPath = Path.Combine(cacheDir, entryTitleId.ToUpperInvariant(), "plugin.3gx");
-                            Directory.CreateDirectory(Path.GetDirectoryName(entryPluginPath)!);
-                            File.WriteAllBytes(entryPluginPath, pluginBytes);
-                        }
-
-                        fallbackPlugin ??= pluginBytes;
+                        using var target = new FileStream(pluginPath, FileMode.Create, FileAccess.Write, FileShare.None);
+                        stream.CopyTo(target);
+                        extracted = true;
                     });
             }
 
-            var pluginPath = GetCachedPluginPath(normalizedTitleId);
-            if (File.Exists(pluginPath))
-            {
-                return;
-            }
-
-            if (fallbackPlugin == null)
+            if (!extracted)
             {
                 throw new InvalidDataException("Plugin archive does not contain a .3gx plugin file.");
             }
-
-            Directory.CreateDirectory(Path.GetDirectoryName(pluginPath)!);
-            File.WriteAllBytes(pluginPath, fallbackPlugin);
-        }
-
-        private static bool TryGetParentTitleId(string fullName, out string titleId)
-        {
-            titleId = string.Empty;
-
-            var segments = fullName.Replace('\\', '/').Split('/');
-            if (segments.Length < 2)
-            {
-                return false;
-            }
-
-            var parent = segments[^2];
-            if (parent.Length != 16 || !parent.All(char.IsAsciiHexDigit))
-            {
-                return false;
-            }
-
-            titleId = parent;
-            return true;
         }
     }
 }

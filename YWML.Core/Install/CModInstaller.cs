@@ -46,7 +46,7 @@ namespace YWML.Src.Install
             bool? mergeXpck = null)
         {
             bool shouldMergeXpck = mergeXpck ?? CConfigManager.Cfg.EnableXpckMerging;
-            var pluginPath = await pluginService.EnsurePluginAsync(titleId, status, percent, cancellationToken: cancellationToken);
+            var pluginPath = await pluginService.EnsurePluginAsync(status, percent, cancellationToken: cancellationToken);
             status.Report("Preparing files...");
             var result = await Task.Run(() => CLoader.BuildLoose(modsLeastToMostImportant, shouldMergeXpck), cancellationToken);
             await target.InstallPluginAsync(titleId, pluginPath, result, status, percent, cancellationToken);

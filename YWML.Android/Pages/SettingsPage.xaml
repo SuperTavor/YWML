@@ -19,12 +19,10 @@
             <Button Text="Choose emulator User folder" Clicked="OnChooseFolder" />
             <Button Text="Clear" Clicked="OnClearFolder" />
             <Button Text="Show setup guide" Clicked="OnShowSetup" />
-            <Label Text="FTP (3DS)" FontAttributes="Bold" />
-            <Label Text="Server IP" FontAttributes="Bold" />
-            <Entry x:Name="HostEntry" Placeholder="3DS IP" />
-            <Label Text="Port" FontAttributes="Bold" />
-            <Entry x:Name="PortEntry" Placeholder="Port" Keyboard="Numeric" />
-            <Button Text="Save FTP settings" Clicked="OnSaveFtp" />
+            <BoxView HeightRequest="1" Color="#2A2A2A" Margin="0,8" />
+            <VerticalStackLayout x:Name="ConfigFieldsLayout" Spacing="10" />
+            <Button Text="Save settings" Clicked="OnSaveSettings" />
+            <Button Text="Manage extensions" Clicked="OnManageExtensions" />
             <Label x:Name="VersionLabel"
                    FontSize="12"
                    TextColor="Gray" />

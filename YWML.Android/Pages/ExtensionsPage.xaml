@@ -7,10 +7,19 @@
     <ScrollView>
         <VerticalStackLayout Padding="16"
                              Spacing="12">
-            <Label Text="EXTENSIONS"
-                   FontSize="28"
-                   FontFamily="monospace"
-                   HorizontalOptions="Center" />
+            <Grid ColumnDefinitions="*,Auto">
+                <Label Grid.Column="0"
+                       Text="EXTENSIONS"
+                       FontSize="28"
+                       FontFamily="monospace"
+                       HorizontalOptions="Center"
+                       VerticalOptions="Center" />
+                <Button x:Name="CloseButton"
+                        Grid.Column="1"
+                        Text="✕"
+                        Style="{StaticResource IconButton}"
+                        Clicked="OnClose" />
+            </Grid>
             <Label x:Name="StatusLabel"
                    FontSize="12"
                    TextColor="Gray" />

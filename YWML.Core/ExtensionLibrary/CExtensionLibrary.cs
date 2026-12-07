@@ -1,4 +1,5 @@
-﻿using Newtonsoft.Json;
+﻿using System.Runtime.ExceptionServices;
+using Newtonsoft.Json;
 using YWML.Src.ConfigManager;
 using YWML.Src.ExtensionLibrary.DataClasses;
 using YWML.Src.Utils.GeneralUtils;
@@ -70,19 +71,113 @@ namespace YWML.Src.ExtensionLibrary
             }
         }
 
-        public void FetchData()
+        public void FetchData(HttpMessageHandler? handler = null)
         {
-            var cachePath = CGeneralUtils.ExtensionLibraryCachePath;
+            var urls = CConfigManager.Cfg.ExtensionLibraryURLs?
+                .Select(url => url?.Trim())
+                .Where(url => !string.IsNullOrWhiteSpace(url))
+                .Cast<string>()
+                .ToList() ?? new List<string>();
 
-            using var client = new HttpClient
+            if (urls.Count == 0)
             {
-                BaseAddress = new Uri(CConfigManager.Cfg.ExtensionLibraryURL),
+                throw new InvalidOperationException("No extension library source URLs are configured.");
+            }
+
+            using var client = handler != null ? new HttpClient(handler, disposeHandler: false) : new HttpClient();
+
+            var categories = new List<string>();
+            var seenCategories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var extensions = new List<CExtension>();
+            var extensionIndices = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+            var succeededCount = 0;
+            Exception? lastException = null;
+
+            foreach (var url in urls)
+            {
+                try
+                {
+                    var json = client.GetStringAsync(url).GetAwaiter().GetResult();
+                    var info = JsonConvert.DeserializeObject<CExtensionLibInfo>(json);
+
+                    if (info == null)
+                    {
+                        lastException = new JsonException("The extension library response was empty.");
+                        continue;
+                    }
+
+                    succeededCount++;
+
+                    foreach (var category in info.ExtensionCategories ?? new List<string>())
+                    {
+                        if (string.IsNullOrWhiteSpace(category))
+                        {
+                            continue;
+                        }
+
+                        var trimmed = category.Trim();
+                        if (seenCategories.Add(trimmed))
+                        {
+                            categories.Add(trimmed);
+                        }
+                    }
+
+                    foreach (var extension in info.ExtensionList ?? new List<CExtension>())
+                    {
+                        if (extension == null)
+                        {
+                            continue;
+                        }
+
+                        if (string.IsNullOrWhiteSpace(extension.Id))
+                        {
+                            extensions.Add(extension);
+                            continue;
+                        }
+
+                        if (extensionIndices.TryGetValue(extension.Id, out var index))
+                        {
+                            extensions[index] = extension;
+                        }
+                        else
+                        {
+                            extensionIndices[extension.Id] = extensions.Count;
+                            extensions.Add(extension);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    lastException = ex;
+                }
+            }
+
+            if (succeededCount == 0)
+            {
+                if (lastException is HttpRequestException httpEx)
+                {
+                    ExceptionDispatchInfo.Capture(httpEx).Throw();
+                }
+
+                throw new HttpRequestException("Failed to fetch extension library from all configured sources.", lastException);
+            }
+
+            var merged = new CExtensionLibInfo
+            {
+                ExtensionCategories = categories,
+                ExtensionList = extensions,
             };
 
-            var extensionLibraryJson = client.GetStringAsync(string.Empty).Result;
-            File.WriteAllText(cachePath, extensionLibraryJson);
+            ExtensionInfo = merged;
 
-            ExtensionInfo = JsonConvert.DeserializeObject<CExtensionLibInfo>(extensionLibraryJson);
+            var cacheDirectory = Path.GetDirectoryName(CGeneralUtils.ExtensionLibraryCachePath);
+            if (!string.IsNullOrEmpty(cacheDirectory))
+            {
+                Directory.CreateDirectory(cacheDirectory);
+            }
+
+            File.WriteAllText(CGeneralUtils.ExtensionLibraryCachePath, JsonConvert.SerializeObject(merged));
         }
 
         public void LoadCachedData()

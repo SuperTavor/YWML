@@ -7,6 +7,7 @@ namespace YWML.Android.Controls
     {
         private readonly Label _label = new() { FontSize = 12, TextColor = Colors.Gray };
         private readonly ProgressBar _progress = new();
+        private bool _subscribed;
 
         public CExtensionInstallOverlay()
         {
@@ -30,8 +31,32 @@ namespace YWML.Android.Controls
 
             Content = card;
 
+            Loaded += OnLoaded;
+            Unloaded += OnUnloaded;
+            Update();
+        }
+
+        private void OnLoaded(object? sender, EventArgs e)
+        {
+            if (_subscribed)
+            {
+                return;
+            }
+
+            _subscribed = true;
             CAppState.Current.ExtensionInstall.Changed += Update;
             Update();
+        }
+
+        private void OnUnloaded(object? sender, EventArgs e)
+        {
+            if (!_subscribed)
+            {
+                return;
+            }
+
+            _subscribed = false;
+            CAppState.Current.ExtensionInstall.Changed -= Update;
         }
 
         public static void Attach(ContentPage page)

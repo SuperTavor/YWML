@@ -8,7 +8,7 @@ namespace YWML.Src.Loader
     {
         private const string PROJECT_CONFIG_FILE = "ywml.json";
 
-        public static SModLoadResult ModifyFA(IReadOnlyList<(string Path, SExeFsMode ExeFsMode)> modsLeastToMostImportant, string faToLoad)
+        public static SModLoadResult ModifyFA(IReadOnlyList<(string Path, SExeFsMode ExeFsMode)> modsLeastToMostImportant, string faToLoad, bool mergeXpck = true)
         {
             var fs = new FileStream(faToLoad, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024, FileOptions.SequentialScan);
 
@@ -69,9 +69,9 @@ namespace YWML.Src.Loader
 
                 foreach (var entry in filesToPatch)
                 {
-                    if (entry.Value.Count == 1)
+                    if (entry.Value.Count == 1 || !mergeXpck)
                     {
-                        var path = entry.Value[0];
+                        var path = entry.Value[^1];
                         arcEx.AddOrReplace(entry.Key, new SubMemoryStream(path, new FileInfo(path).Length));
                     }
                     else
@@ -113,7 +113,7 @@ namespace YWML.Src.Loader
             }
         }
 
-        public static SPluginModLoadResult BuildLoose(IReadOnlyList<(string Path, SExeFsMode ExeFsMode)> modsLeastToMostImportant)
+        public static SPluginModLoadResult BuildLoose(IReadOnlyList<(string Path, SExeFsMode ExeFsMode)> modsLeastToMostImportant, bool mergeXpck = true)
         {
             var filesByRelative = new Dictionary<string, (string CanonicalPath, List<string> Paths)>(StringComparer.OrdinalIgnoreCase);
             var ipsFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -175,9 +175,9 @@ namespace YWML.Src.Loader
 
             foreach (var entry in filesByRelative.Values)
             {
-                if (entry.Paths.Count == 1)
+                if (entry.Paths.Count == 1 || !mergeXpck)
                 {
-                    looseFiles[entry.CanonicalPath] = entry.Paths[0];
+                    looseFiles[entry.CanonicalPath] = entry.Paths[^1];
                 }
                 else
                 {

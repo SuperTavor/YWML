@@ -30,13 +30,13 @@ namespace YWML.Src.ExtensionLibrary
             RebuildEntries();
         }
 
-        public async Task RefreshWithRemoteLibraryAsync()
+        public async Task RefreshWithRemoteLibraryAsync(HttpMessageHandler? handler = null)
         {
             _library.LoadInstalledList();
 
             try
             {
-                await Task.Run(() => _library.FetchData());
+                await Task.Run(() => _library.FetchData(handler));
             }
             catch
             {
@@ -182,7 +182,7 @@ namespace YWML.Src.ExtensionLibrary
 
             foreach (var extension in availableExtensions)
             {
-                if (CPluginCatalog.IsSupported(extension.TitleId) || !addedExtensionIds.Add(extension.Id))
+                if (CPluginCatalog.IsSupported(extension.TitleId) || (!string.IsNullOrWhiteSpace(extension.Id) && !addedExtensionIds.Add(extension.Id)))
                 {
                     continue;
                 }

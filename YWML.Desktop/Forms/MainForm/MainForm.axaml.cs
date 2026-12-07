@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using YWML.Src.Forms;
@@ -51,20 +50,6 @@ namespace YWML
             await _updateFlow.PresentPendingAsync();
         }
 
-        private async void extLibBtn_Click(object? sender, RoutedEventArgs e)
-        {
-            try
-            {
-                _modalOpen = true;
-                await new ExtensionLibraryForm().ShowDialog(this);
-            }
-            finally
-            {
-                _modalOpen = false;
-            }
-            await PresentUpdateIfIdleAsync();
-        }
-
         private async void button2_Click(object? sender, RoutedEventArgs e)
         {
             try
@@ -79,47 +64,18 @@ namespace YWML
             await PresentUpdateIfIdleAsync();
         }
 
-        private async void configOpenBtn_Click(object? sender, RoutedEventArgs e)
+        private async void settingsBtn_Click(object? sender, RoutedEventArgs e)
         {
-            var filePath = Path.GetFullPath(CGeneralUtils.WritableConfigPath);
-            if (File.Exists(filePath))
+            try
             {
-                ProcessStartInfo psi;
-                if (OperatingSystem.IsWindows())
-                {
-                    psi = new ProcessStartInfo
-                    {
-                        FileName = "explorer.exe",
-                        Arguments = $"/select,\"{filePath}\"",
-                        UseShellExecute = true
-                    };
-                }
-                else if (OperatingSystem.IsMacOS())
-                {
-                    psi = new ProcessStartInfo
-                    {
-                        FileName = "open",
-                        UseShellExecute = false
-                    };
-                    psi.ArgumentList.Add("-R");
-                    psi.ArgumentList.Add(filePath);
-                }
-                else
-                {
-                    psi = new ProcessStartInfo
-                    {
-                        FileName = "xdg-open",
-                        UseShellExecute = false
-                    };
-                    psi.ArgumentList.Add(Path.GetDirectoryName(filePath)!);
-                }
-
-                Process.Start(psi);
+                _modalOpen = true;
+                await new SettingsForm().ShowDialog(this);
             }
-            else
+            finally
             {
-                await CUiUtils.ShowMessageAsync(this, "Config file is not found.");
+                _modalOpen = false;
             }
+            await PresentUpdateIfIdleAsync();
         }
 
         private async void button1_Click(object? sender, RoutedEventArgs e)

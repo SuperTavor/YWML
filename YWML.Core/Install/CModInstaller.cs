@@ -1,3 +1,4 @@
+using YWML.Src.ConfigManager;
 using YWML.Src.Loader;
 using YWML.Src.Loader.DataClasses;
 using YWML.Src.Plugin;
@@ -12,10 +13,12 @@ namespace YWML.Src.Install
             IReadOnlyList<(string Path, SExeFsMode ExeFsMode)> modsLeastToMostImportant,
             IModInstallTarget target,
             IProgress<string> status,
-            IProgress<int> percent)
+            IProgress<int> percent,
+            bool? mergeXpck = null)
         {
+            bool shouldMergeXpck = mergeXpck ?? CConfigManager.Cfg.EnableXpckMerging;
             status.Report("Preparing files...");
-            var result = await Task.Run(() => CLoader.ModifyFA(modsLeastToMostImportant, patchableFaPath));
+            var result = await Task.Run(() => CLoader.ModifyFA(modsLeastToMostImportant, patchableFaPath, shouldMergeXpck));
             try
             {
                 await target.InstallAsync(
@@ -39,11 +42,13 @@ namespace YWML.Src.Install
             CPluginService pluginService,
             IProgress<string> status,
             IProgress<int> percent,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            bool? mergeXpck = null)
         {
+            bool shouldMergeXpck = mergeXpck ?? CConfigManager.Cfg.EnableXpckMerging;
             var pluginPath = await pluginService.EnsurePluginAsync(titleId, status, percent, cancellationToken: cancellationToken);
             status.Report("Preparing files...");
-            var result = await Task.Run(() => CLoader.BuildLoose(modsLeastToMostImportant), cancellationToken);
+            var result = await Task.Run(() => CLoader.BuildLoose(modsLeastToMostImportant, shouldMergeXpck), cancellationToken);
             await target.InstallPluginAsync(titleId, pluginPath, result, status, percent, cancellationToken);
         }
     }

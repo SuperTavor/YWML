@@ -190,17 +190,22 @@ namespace YWML.Src.Forms.LoadForm
                 return;
             }
 
-            _installDirectories.Save();
-
-            if (_selectedGame != null)
+            try
             {
-                CConfigManager.Cfg.LastUsedTargetGame = _selectedGame.DisplayName;
+                _installDirectories.Save();
+
+                if (_selectedGame != null)
+                {
+                    CConfigManager.Cfg.LastUsedTargetGame = _selectedGame.DisplayName;
+                }
+
+                CConfigManager.Cfg.LastUsedInstallMode = IsRemoteMode ? SInstallMode.Remote : SInstallMode.Local;
+                CConfigManager.UpdateConfig();
             }
-
-            CConfigManager.Cfg.LastUsedInstallMode = IsRemoteMode ? SInstallMode.Remote : SInstallMode.Local;
-            CConfigManager.UpdateConfig();
-
-            _archiveImporter.Cleanup();
+            finally
+            {
+                _archiveImporter.Cleanup();
+            }
         }
 
         private void RestoreLastTargetGame()
@@ -728,7 +733,9 @@ namespace YWML.Src.Forms.LoadForm
             int index = modsTreeView.Items.IndexOf(node);
             if (index < 0) return;
 
+            var modPath = _modList.Entries[index].Path;
             _modList.RemoveAt(index);
+            _archiveImporter.Remove(modPath);
             modsTreeView.Items.RemoveAt(index);
             modsTreeView.SelectedItem = null;
             RefreshModListButtonsState();
@@ -1036,6 +1043,7 @@ namespace YWML.Src.Forms.LoadForm
                 var exeFsMode = await ResolveExeFsModeAsync(imported.ProjectPath, archivePaths.Count > 1 ? imported.Project.DisplayName : null);
                 if (exeFsMode == null)
                 {
+                    _archiveImporter.Remove(imported.ProjectPath);
                     continue;
                 }
 

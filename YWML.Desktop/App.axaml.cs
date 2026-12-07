@@ -5,6 +5,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using YWML.Src.ConfigManager;
 using YWML.Src.Forms;
+using YWML.Src.Loader.Archive;
 using YWML.Src.Utils.GeneralUtils;
 
 namespace YWML
@@ -66,6 +67,7 @@ namespace YWML
             }
 
             Directory.CreateDirectory(CGeneralUtils.YWMLDataDir);
+            CArchiveModImporter.CleanupRoot(CGeneralUtils.ZipModsStagingDir);
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
             desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;

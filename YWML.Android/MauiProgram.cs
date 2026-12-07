@@ -2,6 +2,7 @@
 using Microsoft.Extensions.Logging;
 using YWML.Android.Services;
 using YWML.Src.ConfigManager;
+using YWML.Src.Loader.Archive;
 using YWML.Src.Utils.GeneralUtils;
 
 namespace YWML.Android;
@@ -24,6 +25,7 @@ public static class MauiProgram
 #endif
 
         CGeneralUtils.Initialize(FileSystem.AppDataDirectory);
+        CArchiveModImporter.CleanupRoot(CGeneralUtils.ZipModsStagingDir);
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
         try

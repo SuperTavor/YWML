@@ -295,7 +295,13 @@ namespace YWML.Android.Pages
 
         private void RemoveMod(int index)
         {
-            _state.ModList.RemoveAt(index);
+            if (index >= 0 && index < _state.ModList.Entries.Count)
+            {
+                var modPath = _state.ModList.Entries[index].Path;
+                _state.ModList.RemoveAt(index);
+                _importer.Remove(modPath);
+            }
+
             _compact = false;
             _expandedModIndex = -1;
             RenderMods();
@@ -318,29 +324,48 @@ namespace YWML.Android.Pages
                 if (pick == null) return;
 
                 var cachePath = Path.Combine(FileSystem.CacheDirectory, Guid.NewGuid().ToString("N") + Path.GetExtension(pick.FileName));
-                await using (var source = await pick.OpenReadAsync())
-                await using (var destination = File.Create(cachePath))
-                {
-                    await source.CopyToAsync(destination);
-                }
-
-                var loadingPage = new LoadingPage("LOADING ARCHIVE", $"Loading {pick.FileName}...");
-                await Navigation.PushModalAsync(loadingPage, false);
+                LoadingPage? loadingPage = null;
+                var loadingPushed = false;
 
                 (string ProjectPath, CYwmlProject Project) imported;
                 try
                 {
+                    await using (var source = await pick.OpenReadAsync())
+                    await using (var destination = File.Create(cachePath))
+                    {
+                        await source.CopyToAsync(destination);
+                    }
+
+                    loadingPage = new LoadingPage("LOADING ARCHIVE", $"Loading {pick.FileName}...");
+                    await Navigation.PushModalAsync(loadingPage, false);
+                    loadingPushed = true;
+
                     var progress = new Progress<int>(loadingPage.SetProgress);
                     imported = await Task.Run(() => _importer.Import(cachePath, progress));
                 }
                 finally
                 {
-                    await Navigation.PopModalAsync(false);
+                    if (loadingPushed)
+                    {
+                        await Navigation.PopModalAsync(false);
+                    }
+
+                    try
+                    {
+                        if (File.Exists(cachePath))
+                        {
+                            File.Delete(cachePath);
+                        }
+                    }
+                    catch
+                    {
+                    }
                 }
 
                 var exeFsMode = await ResolveExeFsModeAsync(this, imported.ProjectPath);
                 if (exeFsMode == null)
                 {
+                    _importer.Remove(imported.ProjectPath);
                     return;
                 }
 

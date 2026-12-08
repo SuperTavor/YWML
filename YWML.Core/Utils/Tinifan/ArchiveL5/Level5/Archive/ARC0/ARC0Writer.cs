@@ -1,21 +1,23 @@
 ﻿using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text;
-using System.Threading.Tasks;
-using YWML.Src.Utils.Tinifan.ArchiveL5.Level5.Compression.NoCompression;
-using YWML.Src.Utils.Tinifan.ArchiveL5.Level5.Compression;
 using YWML.Src.Utils.Tinifan.ArchiveL5.Tools;
 
 namespace YWML.Src.Utils.Tinifan.ArchiveL5.Level5.Archive.ARC0
 {
     public class ARC0Writer
     {
-        private readonly VirtualDirectory _directory;
-        private readonly ARC0Support.Header _header;
+        private const int COPY_BUFFER_SIZE = 256 * 1024;
         private static readonly Encoding ShiftJISEncoding = Encoding.GetEncoding("Shift-JIS");
         private static readonly Encoding UTF8Encoding = Encoding.UTF8;
+        private static readonly byte[] ZeroPad = new byte[4];
+
+        private readonly VirtualDirectory _directory;
+        private readonly ARC0Support.Header _header;
 
         public ARC0Writer(VirtualDirectory directory, ARC0Support.Header header)
         {
@@ -23,220 +25,234 @@ namespace YWML.Src.Utils.Tinifan.ArchiveL5.Level5.Archive.ARC0
             _header = header;
         }
 
-        public void Save(string fileName, IProgress<int> progress = null)
+        public void Save(string fileName, IProgress<int>? progress = null)
         {
             if (string.IsNullOrEmpty(fileName))
                 throw new ArgumentException("File name cannot be empty", nameof(fileName));
 
-            using (var stream = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.None, 8192))
-            {
-                WriteToStream(stream, progress);
-            }
+            using var stream = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.None, 128 * 1024);
+            WriteToStream(stream, progress);
         }
 
-        public byte[] Save(IProgress<int> progress = null)
+        public void Save(Stream stream, IProgress<int>? progress = null)
         {
-            using (var memoryStream = new MemoryStream())
-            {
-                WriteToStream(memoryStream, progress);
-                return memoryStream.ToArray();
-            }
+            if (stream == null)
+                throw new ArgumentNullException(nameof(stream));
+
+            WriteToStream(stream, progress);
         }
 
-        private void WriteToStream(Stream stream, IProgress<int> progress = null)
+        public byte[] Save(IProgress<int>? progress = null)
         {
-            var writer = new BinaryDataWriter(stream);
-            int tableNameOffset = 0;
-            int firstFileIndex = 0;
-            uint fileOffset = 0;
-            var tableName = new List<byte[]>();
-            var folders = _directory.GetAllFoldersAsDictionnary();
-            var directoryEntries = new List<ARC0Support.DirectoryEntry>(folders.Count);
-            var fileEntries = new List<ARC0Support.FileEntry>(folders.Sum(f => f.Value.Files.Count()));
-            var files = new Dictionary<ARC0Support.FileEntry, SubMemoryStream>(fileEntries.Capacity);
-            var crc32 = new Crc32();
+            using var memoryStream = new MemoryStream();
+            WriteToStream(memoryStream, progress);
+            return memoryStream.ToArray();
+        }
 
+        private void WriteToStream(Stream stream, IProgress<int>? progress = null)
+        {
             progress?.Report(0);
+
+            var folders = _directory.GetAllFoldersAsDictionnary();
+            int totalFiles = 0;
+            foreach (var folder in folders.Values)
+                totalFiles += folder.Files.Count;
+
+            var directoryEntries = new ARC0Support.DirectoryEntry[folders.Count];
+            var fileEntries = new ARC0Support.FileEntry[totalFiles];
+            var writeItems = new (int EntryIndex, SubMemoryStream Stream, uint FileSize, uint DestOffset)[totalFiles];
+
+            using var nameTableStream = new MemoryStream(Math.Max(256, (folders.Count + totalFiles) * 20));
+            int dirIdx = 0;
+            int firstFileIndex = 0;
 
             foreach (var folder in folders)
             {
                 string directoryName = folder.Key.Length > 1 ? folder.Key.Substring(1) : string.Empty;
-                byte[] directoryNameByte = GetShiftJISBytesWithNull(directoryName);
-                tableName.Add(directoryNameByte);
+                int dirNameOffset = (int)nameTableStream.Length;
+                byte[] dirNameBytes = ShiftJISEncoding.GetBytes(directoryName);
+                nameTableStream.Write(dirNameBytes);
+                nameTableStream.WriteByte(0);
 
-                var directoryEntry = new ARC0Support.DirectoryEntry
+                uint dirCrc = Crc32.Compute(UTF8Encoding.GetBytes(directoryName));
+                if (dirCrc == 0)
+                    dirCrc = 0xFFFFFFFF;
+
+                int fileCount = folder.Value.Files.Count;
+                directoryEntries[dirIdx++] = new ARC0Support.DirectoryEntry
                 {
-                    Crc32 = CalculateCrc32(crc32, UTF8Encoding.GetBytes(directoryName)),
+                    Crc32 = dirCrc,
                     DirectoryCount = (short)folder.Value.Folders.Count,
                     FirstFileIndex = (ushort)firstFileIndex,
-                    FileCount = (short)folder.Value.Files.Count(),
-                    DirectoryNameStartOffset = tableNameOffset,
-                    FileNameStartOffset = tableNameOffset + directoryNameByte.Length
+                    FileCount = (short)fileCount,
+                    DirectoryNameStartOffset = dirNameOffset,
+                    FileNameStartOffset = dirNameOffset + dirNameBytes.Length + 1
                 };
 
-                if (directoryEntry.Crc32 == 0)
-                    directoryEntry.Crc32 = 0xFFFFFFFF;
+                if (fileCount == 0)
+                    continue;
 
-                directoryEntries.Add(directoryEntry);
-                tableNameOffset += directoryNameByte.Length;
-                firstFileIndex += folder.Value.Files.Count();
+                var folderFiles = new List<(string Name, SubMemoryStream Stream)>(fileCount);
+                foreach (var kvp in folder.Value.Files)
+                    folderFiles.Add((kvp.Key, kvp.Value));
+                folderFiles.Sort(static (a, b) => string.CompareOrdinal(a.Name, b.Name));
 
+                var folderEntries = new List<(ARC0Support.FileEntry Entry, SubMemoryStream Stream)>(fileCount);
                 int nameOffsetInFolder = 0;
-                var fileEntryFromFolder = new List<ARC0Support.FileEntry>();
-                var filesInFolder = folder.Value.Files.OrderBy(file => file.Key).ToList();
-
-                foreach (var file in filesInFolder)
+                foreach (var file in folderFiles)
                 {
-                    byte[] fileNameByte = GetShiftJISBytesWithNull(file.Key);
-                    tableName.Add(fileNameByte);
+                    byte[] nameBytes = ShiftJISEncoding.GetBytes(file.Name);
+                    nameTableStream.Write(nameBytes);
+                    nameTableStream.WriteByte(0);
 
-                    var entryFile = new ARC0Support.FileEntry
+                    uint fileSize = (uint)(file.Stream.ByteContent?.Length ?? file.Stream.Size);
+                    folderEntries.Add((new ARC0Support.FileEntry
                     {
-                        Crc32 = CalculateCrc32(crc32, ShiftJISEncoding.GetBytes(file.Key)),
+                        Crc32 = Crc32.Compute(nameBytes),
                         NameOffsetInFolder = (uint)nameOffsetInFolder,
-                        FileOffset = fileOffset,
-                        FileSize = (uint)(file.Value.ByteContent?.Length ?? file.Value.Size)
-                    };
+                        FileSize = fileSize
+                    }, file.Stream));
 
-                    fileEntryFromFolder.Add(entryFile);
-                    files.Add(entryFile, file.Value);
-
-                    tableNameOffset += fileNameByte.Length;
-                    nameOffsetInFolder += fileNameByte.Length;
-                    fileOffset = (uint)((fileOffset + entryFile.FileSize + 3) & ~3);
+                    nameOffsetInFolder += nameBytes.Length + 1;
                 }
 
-                fileEntryFromFolder.Sort((x, y) => x.Crc32.CompareTo(y.Crc32));
-                fileEntries.AddRange(fileEntryFromFolder);
+                folderEntries.Sort(static (a, b) => a.Entry.Crc32.CompareTo(b.Entry.Crc32));
+
+                for (int i = 0; i < folderEntries.Count; i++)
+                {
+                    int entryIndex = firstFileIndex + i;
+                    fileEntries[entryIndex] = folderEntries[i].Entry;
+                    writeItems[entryIndex] = (entryIndex, folderEntries[i].Stream, folderEntries[i].Entry.FileSize, 0);
+                }
+
+                firstFileIndex += fileCount;
             }
 
             progress?.Report(15);
 
-            var directoryIndex = 0;
-            directoryEntries.Sort((x, y) => x.Crc32.CompareTo(y.Crc32));
-            for (int i = 0; i < directoryEntries.Count; i++)
+            Array.Sort(directoryEntries, static (x, y) => x.Crc32.CompareTo(y.Crc32));
+            var directoryHashes = new uint[directoryEntries.Length];
+            int directoryIndex = 0;
+            for (int i = 0; i < directoryEntries.Length; i++)
             {
-                var tempEntry = directoryEntries[i];
-                tempEntry.FirstDirectoryIndex = (ushort)directoryIndex;
-                directoryIndex += tempEntry.DirectoryCount;
-                directoryEntries[i] = tempEntry;
+                directoryEntries[i].FirstDirectoryIndex = (ushort)directoryIndex;
+                directoryIndex += directoryEntries[i].DirectoryCount;
+                directoryHashes[i] = directoryEntries[i].Crc32;
             }
 
-            var directoryHashes = directoryEntries.Select(e => e.Crc32).ToArray();
-
-            progress?.Report(30);
-
-            writer.Seek(0x48);
-            long directoryEntriesOffset = 0x48;
-            writer.Write(CompressBlockTo(directoryEntries.ToArray(), new NoCompression()));
-            writer.WriteAlignment(4);
-            progress?.Report(35);
-
-            long directoryHashOffset = stream.Position;
-            writer.Write(CompressBlockTo(directoryHashes, new NoCompression()));
-            writer.WriteAlignment(4);
-            progress?.Report(40);
-
-            long fileEntriesOffset = stream.Position;
-            writer.Write(CompressBlockTo(fileEntries.ToArray(), new NoCompression()));
-            writer.WriteAlignment(4);
-            progress?.Report(45);
-
-            long fileNameTableOffset = stream.Position;
-            byte[] tableNameArray = ConcatenateByteArrays(tableName);
-            writer.Write(CompressBlockTo(tableNameArray, new NoCompression()));
-            writer.WriteAlignment(4);
-            progress?.Report(50);
-
-            long dataOffset = stream.Position;
-            long totalBytes = files.Sum(file => file.Value.Size);
-            long bytesWritten = 0;
-
-            foreach (var file in fileEntries)
+            Array.Sort(writeItems, static (a, b) =>
             {
-                writer.BaseStream.Position = dataOffset + file.FileOffset;
-                files[file].CopyTo(stream);
-                bytesWritten += file.FileSize;
-
-                if (progress != null && totalBytes > 0)
+                bool aBase = a.Stream.BaseStream != null && a.Stream.FilePath == null;
+                bool bBase = b.Stream.BaseStream != null && b.Stream.FilePath == null;
+                if (aBase != bBase)
+                    return aBase ? -1 : 1;
+                if (aBase)
                 {
-                    int fileProgress = (int)((double)bytesWritten / totalBytes * 40);
-                    progress.Report(50 + fileProgress);
+                    int offsetCmp = a.Stream.Offset.CompareTo(b.Stream.Offset);
+                    if (offsetCmp != 0)
+                        return offsetCmp;
                 }
+
+                return a.EntryIndex.CompareTo(b.EntryIndex);
+            });
+
+            uint currentDataOffset = 0;
+            long totalPayloadBytes = 0;
+            for (int i = 0; i < writeItems.Length; i++)
+            {
+                writeItems[i].DestOffset = currentDataOffset;
+                fileEntries[writeItems[i].EntryIndex].FileOffset = currentDataOffset;
+                totalPayloadBytes += writeItems[i].FileSize;
+                currentDataOffset = (uint)((currentDataOffset + writeItems[i].FileSize + 3) & ~3);
             }
 
-            progress?.Report(90);
+            int nameTableLength = (int)nameTableStream.Length;
+            ReadOnlySpan<byte> nameTableSpan = nameTableStream.TryGetBuffer(out ArraySegment<byte> nameSeg)
+                ? nameSeg.AsSpan(0, nameTableLength)
+                : nameTableStream.ToArray();
+
+            const int directoryEntriesOffset = 0x48;
+            int directoryHashOffset = directoryEntriesOffset + Align4(4 + directoryEntries.Length * Unsafe.SizeOf<ARC0Support.DirectoryEntry>());
+            int fileEntriesOffset = directoryHashOffset + Align4(4 + directoryHashes.Length * sizeof(uint));
+            int fileNameTableOffset = fileEntriesOffset + Align4(4 + fileEntries.Length * Unsafe.SizeOf<ARC0Support.FileEntry>());
+            int dataOffset = fileNameTableOffset + Align4(4 + nameTableLength);
 
             var header = _header;
             header.Magic = 0x30435241;
-            header.DirectoryEntriesOffset = (int)directoryEntriesOffset;
-            header.DirectoryHashOffset = (int)directoryHashOffset;
-            header.FileEntriesOffset = (int)fileEntriesOffset;
-            header.NameOffset = (int)fileNameTableOffset;
-            header.DataOffset = (int)dataOffset;
-            header.DirectoryEntriesCount = (short)directoryEntries.Count;
+            header.DirectoryEntriesOffset = directoryEntriesOffset;
+            header.DirectoryHashOffset = directoryHashOffset;
+            header.FileEntriesOffset = fileEntriesOffset;
+            header.NameOffset = fileNameTableOffset;
+            header.DataOffset = dataOffset;
+            header.DirectoryEntriesCount = (short)directoryEntries.Length;
             header.DirectoryHashCount = (short)directoryHashes.Length;
-            header.FileEntriesCount = fileEntries.Count;
-            header.DirectoryCount = directoryEntries.Count;
-            header.FileCount = fileEntries.Count;
-            header.TableChunkSize = ((directoryEntries.Count * 20 +
+            header.FileEntriesCount = fileEntries.Length;
+            header.DirectoryCount = directoryEntries.Length;
+            header.FileCount = fileEntries.Length;
+            header.TableChunkSize = ((directoryEntries.Length * 20 +
                                       directoryHashes.Length * 4 +
-                                      fileEntries.Count * 16 +
-                                      tableNameArray.Length + 0x20 + 3) & ~3);
+                                      fileEntries.Length * 16 +
+                                      nameTableLength + 0x20 + 3) & ~3);
 
-            writer.Seek(0);
-            writer.WriteStruct(header);
+            progress?.Report(30);
+            stream.Write(MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref header, 1)));
+            WriteUncompressedTable(stream, MemoryMarshal.AsBytes(directoryEntries.AsSpan()));
+            WriteUncompressedTable(stream, MemoryMarshal.AsBytes(directoryHashes.AsSpan()));
+            WriteUncompressedTable(stream, MemoryMarshal.AsBytes(fileEntries.AsSpan()));
+            WriteUncompressedTable(stream, nameTableSpan);
+            progress?.Report(50);
+
+            byte[] copyBuffer = ArrayPool<byte>.Shared.Rent(COPY_BUFFER_SIZE);
+            try
+            {
+                long currentDataPos = 0;
+                long bytesWritten = 0;
+
+                foreach (var item in writeItems)
+                {
+                    if (item.FileSize == 0)
+                        continue;
+
+                    int pad = (int)(item.DestOffset - currentDataPos);
+                    if (pad > 0)
+                    {
+                        stream.Write(ZeroPad, 0, pad);
+                        currentDataPos = item.DestOffset;
+                    }
+
+                    item.Stream.CopyTo(stream, copyBuffer);
+                    currentDataPos += item.FileSize;
+                    bytesWritten += item.FileSize;
+
+                    if (progress != null && totalPayloadBytes > 0)
+                        progress.Report(Math.Min(100, 50 + (int)(bytesWritten * 50 / totalPayloadBytes)));
+                }
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(copyBuffer);
+            }
 
             progress?.Report(100);
         }
 
-        private byte[] CompressBlockTo<T>(T[] data, ICompression compression)
+        private static void WriteUncompressedTable(Stream stream, ReadOnlySpan<byte> payload)
         {
-            byte[] serializedData = SerializeData(data);
-            return compression.Compress(serializedData);
+            Span<byte> header = stackalloc byte[4];
+            int length = payload.Length;
+            header[0] = (byte)((length << 3) | 0);
+            header[1] = (byte)(length >> 5);
+            header[2] = (byte)(length >> 13);
+            header[3] = (byte)(length >> 21);
+            stream.Write(header);
+            if (length > 0)
+                stream.Write(payload);
+
+            int pad = (4 - ((4 + length) & 3)) & 3;
+            if (pad > 0)
+                stream.Write(ZeroPad, 0, pad);
         }
 
-        private byte[] SerializeData<T>(T[] data)
-        {
-            using (var stream = new MemoryStream())
-            {
-                using (var writer = new BinaryDataWriter(stream))
-                {
-                    writer.WriteMultipleStruct<T>(data);
-                }
-                return stream.ToArray();
-            }
-        }
-
-        private byte[] GetShiftJISBytesWithNull(string text)
-        {
-            if (string.IsNullOrEmpty(text))
-                return new byte[] { 0 };
-
-            var bytes = ShiftJISEncoding.GetBytes(text);
-            var result = new byte[bytes.Length + 1];
-            Array.Copy(bytes, result, bytes.Length);
-            result[bytes.Length] = 0;
-            return result;
-        }
-
-        private uint CalculateCrc32(Crc32 crc32, byte[] data)
-        {
-            var hash = crc32.ComputeHash(data);
-            return BitConverter.ToUInt32(hash.Reverse().ToArray(), 0);
-        }
-
-        private byte[] ConcatenateByteArrays(List<byte[]> arrays)
-        {
-            int totalLength = arrays.Sum(arr => arr.Length);
-            var result = new byte[totalLength];
-            int offset = 0;
-            foreach (var array in arrays)
-            {
-                Buffer.BlockCopy(array, 0, result, offset, array.Length);
-                offset += array.Length;
-            }
-            return result;
-        }
+        private static int Align4(int value) => (value + 3) & ~3;
     }
 }

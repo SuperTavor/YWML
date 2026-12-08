@@ -27,6 +27,26 @@ namespace YWML.Android.Pages
             _ = LoadAsync();
         }
 
+        private async void OnClose(object? sender, EventArgs e)
+        {
+            if (_busy)
+            {
+                return;
+            }
+
+            await Navigation.PopModalAsync();
+        }
+
+        protected override bool OnBackButtonPressed()
+        {
+            if (_busy)
+            {
+                return true;
+            }
+
+            return base.OnBackButtonPressed();
+        }
+
         private async Task LoadAsync()
         {
             StatusLabel.Text = "Loading extension library...";
@@ -61,6 +81,7 @@ namespace YWML.Android.Pages
 
         private void Render()
         {
+            CloseButton.IsEnabled = !_busy;
             ExtensionList.Children.Clear();
 
             AddCategory(InstalledCategory, GetInstalledExtensions());

@@ -1,0 +1,46 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="YWML.MainForm"
+        Title="YWML"
+        Width="361"
+        Height="300"
+        CanResize="False"
+        CanMaximize="False"
+        WindowStartupLocation="CenterScreen">
+  <Grid RowDefinitions="Auto,*,Auto">
+    <TextBlock x:Name="ywmlLabel"
+               Grid.Row="0"
+               Classes="brand"
+               Text="YWML"
+               HorizontalAlignment="Center"
+               Margin="0,12,0,0" />
+
+    <StackPanel Grid.Row="1"
+                Spacing="6"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center">
+      <Button x:Name="button2"
+              Content="Load"
+              Width="167"
+              Height="30"
+              Click="button2_Click" />
+      <Button x:Name="settingsBtn"
+              Content="Settings"
+              Width="167"
+              Height="30"
+              Click="settingsBtn_Click" />
+      <Button x:Name="button1"
+              Content="Migrate old mod"
+              Width="167"
+              Height="30"
+              Click="button1_Click" />
+    </StackPanel>
+
+    <TextBlock x:Name="verLabel"
+               Grid.Row="2"
+               Classes="version"
+               Text="ver"
+               HorizontalAlignment="Left"
+               Margin="12,0,0,8" />
+  </Grid>
+</Window>

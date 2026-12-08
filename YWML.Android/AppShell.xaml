@@ -8,7 +8,6 @@
 
     <TabBar>
         <ShellContent Title="LOAD" ContentTemplate="{DataTemplate pages:LoadModsPage}" Route="load" />
-        <ShellContent Title="EXTENSIONS" ContentTemplate="{DataTemplate pages:ExtensionsPage}" Route="extensions" />
         <ShellContent Title="SETTINGS" ContentTemplate="{DataTemplate pages:SettingsPage}" Route="settings" />
     </TabBar>
 

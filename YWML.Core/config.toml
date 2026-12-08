@@ -1,4 +1,5 @@
-ExtensionLibraryURL = "https://pastebin.com/raw/3CfZWnxb"
+ExtensionLibraryURLs = ["https://pastebin.com/raw/3CfZWnxb"]
+EnableXpckMerging = true
 IsUpdateFirstBoot = true
 FtpHost = ""
 FtpPort = 5000

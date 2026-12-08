@@ -6,6 +6,8 @@ namespace YWML.Src.Install
 {
     public class CFtpInstallTarget : IModInstallTarget
     {
+        private const string ROMFS_STAGING_FOLDER = "romfs";
+
         private readonly IFtpTransport _transport;
         private readonly SFtpConnectionInfo _connectionInfo;
         private readonly string _remoteRoot;
@@ -20,9 +22,10 @@ namespace YWML.Src.Install
         }
 
         public async Task InstallAsync(
-            byte[] fa,
+            Action<Stream> writeFa,
             string faName,
             Dictionary<string, string> rawFiles,
+            Dictionary<string, string> exeFsFiles,
             IProgress<string> status,
             IProgress<int> percent,
             CancellationToken cancellationToken = default)
@@ -32,15 +35,24 @@ namespace YWML.Src.Install
             try
             {
                 status.Report("Preparing files...");
-                await Task.Run(() => CModInstallBuilder.Build(_stagingRoot, fa, faName, rawFiles), cancellationToken);
+
+                var romFsStaging = Path.Combine(_stagingRoot, ROMFS_STAGING_FOLDER);
+                var faStagingPath = Path.Combine(romFsStaging, faName);
+                await Task.Run(() =>
+                {
+                    using var faStream = new FileSystemInstallDestination(romFsStaging).OpenWrite(faName);
+                    writeFa(faStream);
+                }, cancellationToken);
 
                 status.Report("Connecting...");
                 await _transport.ConnectAsync(_connectionInfo, cancellationToken);
 
-                await _transport.EnsureDirectoryAsync(_remoteRoot, cancellationToken);
+                var remoteParentRoot = CRemotePath.GetDirectoryName(_remoteRoot) ?? _remoteRoot;
+                var ensuredDirs = new HashSet<string>(StringComparer.Ordinal) { remoteParentRoot };
+                await _transport.EnsureDirectoryAsync(remoteParentRoot, cancellationToken);
 
                 status.Report("Uploading...");
-                await UploadStagedTreeAsync(percent, cancellationToken);
+                await UploadFilesAsync(faStagingPath, faName, rawFiles, exeFsFiles, remoteParentRoot, ensuredDirs, percent, cancellationToken);
             }
             finally
             {
@@ -50,44 +62,54 @@ namespace YWML.Src.Install
                 }
                 catch
                 {
-                    
+
                 }
 
                 DeleteStaging();
             }
         }
 
-        private async Task UploadStagedTreeAsync(IProgress<int> percent, CancellationToken cancellationToken)
+        private async Task UploadFilesAsync(
+            string faStagingPath,
+            string faName,
+            Dictionary<string, string> rawFiles,
+            Dictionary<string, string> exeFsFiles,
+            string remoteParentRoot,
+            HashSet<string> ensuredDirs,
+            IProgress<int> percent,
+            CancellationToken cancellationToken)
         {
-            var files = Directory.GetFiles(_stagingRoot, "*", SearchOption.AllDirectories);
-
+            var uploads = new List<(string LocalPath, string RemotePath, long Size)>(1 + rawFiles.Count + exeFsFiles.Count);
             long totalBytes = 0;
-            foreach (var file in files)
+
+            void AddUpload(string localPath, string remotePath)
             {
-                totalBytes += new FileInfo(file).Length;
+                long size = new FileInfo(localPath).Length;
+                uploads.Add((localPath, remotePath, size));
+                totalBytes += size;
             }
 
+            AddUpload(faStagingPath, CRemotePath.Combine(_remoteRoot, faName));
+            foreach (var rawFile in rawFiles)
+                AddUpload(rawFile.Key, CRemotePath.Combine(_remoteRoot, Path.GetRelativePath(rawFile.Value, rawFile.Key)));
+            foreach (var exeFsFile in exeFsFiles)
+                AddUpload(exeFsFile.Value, CRemotePath.Combine(remoteParentRoot, exeFsFile.Key));
+
             long uploadedBytes = 0;
-            foreach (var file in files)
+            foreach (var (localPath, remotePath, fileSize) in uploads)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                var relativePath = Path.GetRelativePath(_stagingRoot, file);
-                var remotePath = CRemotePath.Combine(_remoteRoot, relativePath);
-
                 var remoteDirectory = CRemotePath.GetDirectoryName(remotePath);
-                if (!string.IsNullOrEmpty(remoteDirectory))
-                {
+                if (!string.IsNullOrEmpty(remoteDirectory) && ensuredDirs.Add(remoteDirectory))
                     await _transport.EnsureDirectoryAsync(remoteDirectory, cancellationToken);
-                }
 
-                var fileSize = new FileInfo(file).Length;
                 var baseUploaded = uploadedBytes;
                 var currentTotal = totalBytes;
                 var fileProgress = new CProgress<int>(p =>
                     percent.Report(currentTotal == 0 ? 100 : (int)((baseUploaded + fileSize * p / 100) * 100 / currentTotal)));
 
-                await _transport.UploadFileAsync(file, remotePath, fileProgress, cancellationToken);
+                await _transport.UploadFileAsync(localPath, remotePath, fileProgress, cancellationToken);
                 uploadedBytes += fileSize;
             }
 

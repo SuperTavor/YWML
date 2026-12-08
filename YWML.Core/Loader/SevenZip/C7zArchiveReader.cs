@@ -47,6 +47,31 @@ namespace YWML.Src.Loader.SevenZip
             return archiveEntry.OpenEntryStream();
         }
 
+        public void ReadEntriesSequentially(Func<CArchiveEntry, bool> shouldRead, Action<CArchiveEntry, Stream?> onEntry)
+        {
+            if (_disposed) throw new ObjectDisposedException(nameof(C7zArchiveReader));
+
+            using var reader = _archive.ExtractAllEntries();
+            while (reader.MoveToNextEntry())
+            {
+                var rawEntry = reader.Entry;
+                var entry = new CArchiveEntry(rawEntry.Key ?? string.Empty, rawEntry.IsDirectory, rawEntry.Size);
+                if (!shouldRead(entry))
+                {
+                    continue;
+                }
+
+                if (entry.IsDirectory)
+                {
+                    onEntry(entry, null);
+                    continue;
+                }
+
+                using var entryStream = reader.OpenEntryStream();
+                onEntry(entry, entryStream);
+            }
+        }
+
         public void Dispose()
         {
             if (_disposed)

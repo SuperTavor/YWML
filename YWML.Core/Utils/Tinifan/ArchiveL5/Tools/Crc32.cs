@@ -54,7 +54,19 @@ namespace YWML.Src.Utils.Tinifan.ArchiveL5.Tools
 
         public static uint Compute(byte[] buffer)
         {
-            return Compute(DefaultSeed, buffer);
+            return Compute((ReadOnlySpan<byte>)buffer);
+        }
+
+        public static uint Compute(ReadOnlySpan<byte> buffer)
+        {
+            var table = defaultTable ?? InitializeTable(DefaultPolynomial);
+            uint hash = DefaultSeed;
+            for (int i = 0; i < buffer.Length; i++)
+            {
+                hash = (hash >> 8) ^ table[buffer[i] ^ (hash & 0xff)];
+            }
+
+            return ~hash;
         }
 
         public static uint Compute(uint seed, byte[] buffer)

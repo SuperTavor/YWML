@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Linq;
 
 namespace YWML.Src.Utils.Tinifan.ArchiveL5.Level5.Compression
 {
@@ -34,19 +33,25 @@ namespace YWML.Src.Utils.Tinifan.ArchiveL5.Level5.Compression
 
         public static byte[] Decompress(byte[] data)
         {
-            var sizeMethodBuffer = data.Take(4).ToArray();
-            int size = sizeMethodBuffer[0] >> 3 | sizeMethodBuffer[1] << 5 |
-                                   sizeMethodBuffer[2] << 13 | sizeMethodBuffer[3] << 21;
-            ICompression method = GetCompression(BitConverter.ToUInt32(sizeMethodBuffer, 0) & 0x7);
+            int size = data[0] >> 3 | data[1] << 5 | data[2] << 13 | data[3] << 21;
+            uint methodId = (uint)(data[0] & 0x7);
+            ICompression method = GetCompression(methodId);
 
             if (method != null)
             {
-                return method.Decompress(data).Take(size).ToArray();
+                byte[] decompressed = method.Decompress(data);
+                if (decompressed.Length == size)
+                {
+                    return decompressed;
+                }
+
+                int copyLength = Math.Min(size, decompressed.Length);
+                byte[] trimmed = new byte[copyLength];
+                Buffer.BlockCopy(decompressed, 0, trimmed, 0, copyLength);
+                return trimmed;
             }
-            else
-            {
-                return data;
-            }
+
+            return data;
         }
     }
 }

@@ -1,0 +1,23 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="YWML.Src.Forms.ArchiveLoadingForm"
+        Title="Loading archive"
+        Width="320"
+        Height="76"
+        CanResize="False"
+        CanMaximize="False"
+        CanMinimize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="12" Spacing="8">
+    <TextBlock x:Name="statusLabel"
+               Text="Loading..."
+               FontSize="12"
+               FontWeight="Bold"
+               TextTrimming="CharacterEllipsis" />
+    <ProgressBar x:Name="progressBar"
+                 Minimum="0"
+                 Maximum="100"
+                 Height="20" />
+  </StackPanel>
+</Window>

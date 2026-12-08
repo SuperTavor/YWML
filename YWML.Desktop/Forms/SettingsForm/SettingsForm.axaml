@@ -1,0 +1,61 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="YWML.Src.Forms.SettingsForm"
+        Title="Settings"
+        Width="480"
+        MinHeight="260"
+        SizeToContent="Height"
+        CanResize="False"
+        CanMaximize="False"
+        WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="14,16,14,16" Spacing="12">
+    <TextBlock x:Name="titleLabel"
+               Text="SETTINGS"
+               FontFamily="{StaticResource BrandFont}"
+               FontSize="22"
+               HorizontalAlignment="Center"
+               TextAlignment="Center" />
+
+    <ScrollViewer MaxHeight="480"
+                  Padding="0,0,6,0"
+                  VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+      <StackPanel x:Name="fieldsPanel" Spacing="10" />
+    </ScrollViewer>
+
+    <StackPanel Spacing="6" Margin="0,6,0,0">
+      <StackPanel Orientation="Horizontal"
+                  Spacing="8"
+                  Margin="0,4,0,0">
+        <Button x:Name="manageExtensionsBtn"
+                Content="Manage extensions"
+                Height="32"
+                Padding="12,0"
+                Click="manageExtensionsBtn_Click" />
+        <Button x:Name="locateConfigBtn"
+                Content="Locate config file"
+                Height="32"
+                Padding="12,0"
+                Click="locateConfigBtn_Click" />
+      </StackPanel>
+
+      <StackPanel Orientation="Horizontal"
+                  HorizontalAlignment="Right"
+                  Spacing="8"
+                  Margin="0,2,0,0">
+        <Button x:Name="cancelBtn"
+                Content="Cancel"
+                MinWidth="84"
+                Height="32"
+                IsCancel="True"
+                Click="cancelBtn_Click" />
+        <Button x:Name="saveBtn"
+                Content="Save"
+                MinWidth="84"
+                Height="32"
+                IsDefault="True"
+                Click="saveBtn_Click" />
+      </StackPanel>
+    </StackPanel>
+  </StackPanel>
+</Window>

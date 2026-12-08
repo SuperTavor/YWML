@@ -18,22 +18,58 @@
                 <Border BackgroundColor="{StaticResource Secondary}"
                         Stroke="{StaticResource Gray600}"
                         StrokeThickness="1"
-                        Padding="12,2">
+                        Padding="14,12">
                     <Border.StrokeShape>
                         <RoundRectangle CornerRadius="12" />
                     </Border.StrokeShape>
-                    <Picker x:Name="GamePicker"
-                            Title="Select target game..."
-                            SelectedIndexChanged="OnGameChanged" />
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnSelectGame" />
+                    </Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="*,Auto"
+                          ColumnSpacing="8">
+                        <Label x:Name="SelectedGameLabel"
+                               Grid.Column="0"
+                               Text="Select target game..."
+                               FontSize="14"
+                               FontAttributes="Bold"
+                               VerticalOptions="Center" />
+                        <Label Grid.Column="1"
+                               Text="▾"
+                               FontSize="14"
+                               TextColor="Gray"
+                               VerticalOptions="Center" />
+                    </Grid>
                 </Border>
-                <Label Text="Can't find your game/region? Add it from here"
-                       FontSize="13"
-                       TextColor="{StaticResource Link}"
-                       HorizontalOptions="Start">
-                    <Label.GestureRecognizers>
-                        <TapGestureRecognizer Tapped="OnAddGame" />
-                    </Label.GestureRecognizers>
-                </Label>
+                <VerticalStackLayout x:Name="ExtensionOverrideSection"
+                                     IsVisible="False"
+                                     Spacing="8">
+                    <HorizontalStackLayout Spacing="4"
+                                           VerticalOptions="Center">
+                        <CheckBox x:Name="UseExtensionCheckBox"
+                                  CheckedChanged="OnUseExtensionChanged" />
+                        <Label x:Name="UseExtensionLabel"
+                               Text="Use Extension (FA)"
+                               FontAttributes="Bold"
+                               VerticalOptions="Center">
+                            <Label.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnUseExtensionLabelTapped" />
+                            </Label.GestureRecognizers>
+                        </Label>
+                    </HorizontalStackLayout>
+                    <Border x:Name="ExtensionVariantBorder"
+                            IsVisible="False"
+                            BackgroundColor="{StaticResource Secondary}"
+                            Stroke="{StaticResource Gray600}"
+                            StrokeThickness="1"
+                            Padding="12,2">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="12" />
+                        </Border.StrokeShape>
+                        <Picker x:Name="ExtensionVariantPicker"
+                                Title="Select an extension..."
+                                SelectedIndexChanged="OnExtensionVariantChanged" />
+                    </Border>
+                </VerticalStackLayout>
                 <Label Text="Installation Mode" FontAttributes="Bold" />
                 <RadioButton x:Name="RemoteMode"
                              Content="Remote 3DS install"

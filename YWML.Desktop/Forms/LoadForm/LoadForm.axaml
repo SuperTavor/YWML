@@ -7,6 +7,63 @@
         CanResize="False"
         CanMaximize="False"
         WindowStartupLocation="CenterOwner">
+  <Window.Styles>
+    <Style Selector="Button.primaryAction">
+      <Setter Property="Background" Value="#3A3A3F" />
+      <Setter Property="BorderBrush" Value="#6A6A72" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+
+    <Style Selector="Button.primaryAction:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#47474E" />
+      <Setter Property="BorderBrush" Value="#82828C" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+
+    <Style Selector="Button.primaryAction:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#303036" />
+      <Setter Property="BorderBrush" Value="#5C5C64" />
+      <Setter Property="Foreground" Value="#E8E8E8" />
+    </Style>
+
+    <Style Selector="Button.primaryAction:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#28282B" />
+      <Setter Property="BorderBrush" Value="#3A3A3E" />
+      <Setter Property="Foreground" Value="#66666A" />
+    </Style>
+
+    <Style Selector="Button.altLink">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="6,2" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Foreground" Value="#9A9A9A" />
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <Style Selector="Button.altLink:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#E0E0E0" />
+    </Style>
+
+    <Style Selector="Button.altLink:pointerover TextBlock">
+      <Setter Property="TextDecorations" Value="Underline" />
+    </Style>
+
+    <Style Selector="Button.altLink:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#BDBDBD" />
+    </Style>
+
+    <Style Selector="Button.altLink:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#5A5A5A" />
+    </Style>
+  </Window.Styles>
+
   <Panel>
     <Grid x:Name="mainContentGrid"
           RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto"
@@ -98,22 +155,22 @@
         </StackPanel>
       </Border>
 
-      <Grid Grid.Row="6" ColumnDefinitions="*,16,*" Margin="0,4,0,0">
-        <Button x:Name="browseBtn"
-                Grid.Column="0"
-                Content="Browse manually..."
-                HorizontalAlignment="Stretch"
-                Height="30"
-                FontSize="12"
-                Click="browseBtn_Click" />
+      <StackPanel Grid.Row="6" Margin="0,4,0,0" Spacing="3">
         <Button x:Name="autoInstallDirBtn"
-                Grid.Column="2"
-                Content="Auto-detect install dir (Recommended for local install)"
+                Classes="primaryAction"
+                Content="Auto-detect mod folder (Recommended)"
                 HorizontalAlignment="Stretch"
-                Height="30"
-                FontSize="12"
+                Height="38"
+                FontSize="13.5"
+                FontWeight="Bold"
                 Click="autoInstallDirBtn_Click" />
-      </Grid>
+        <Button x:Name="browseBtn"
+                Classes="altLink"
+                HorizontalAlignment="Center"
+                Click="browseBtn_Click">
+          <TextBlock Text="or browse manually..." />
+        </Button>
+      </StackPanel>
 
       <TextBox x:Name="modInstallPathTextBox"
                Grid.Row="7"

@@ -4,9 +4,9 @@ Guidance for AI agents (and humans) working in the YWML repository. Read this be
 
 ## 1. How I want you to work (read this first)
 
-- **Split every plan into small, individual steps.** Do not dump one giant plan or batch a large refactor into a single phase.
-- **Consult me before each step.** For every step, present the plan, explain how you intend to implement it, and wait for my approval before going ahead.
-- **One step at a time.** Finish (and verify) the current step before proposing the next one.
+- **Break non-trivial work into reasonable steps.** Do not dump one giant plan or batch a large refactor into a single phase, but don't over-split small or tightly related edits into micro-steps either.
+- **Consult me before implementing.** For multi-step or non-trivial changes, briefly explain your plan and wait for my approval before proceeding. Trivial, single-purpose edits can be done directly.
+- **One step at a time.** Finish (and verify) the current step before moving on to the next one.
 - **Ask, don't assume.** If a requirement, scope, or approach is ambiguous, ask me instead of guessing.
 - **Be concise.** Short, direct answers. Explain non-trivial commands before running them.
 - **Never commit** unless I explicitly ask you to.
